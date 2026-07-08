@@ -166,7 +166,7 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
 
     // Layer 1: Overrides — closed-mouth-only expressions.
     // If jaw is open, speech/expression is not a deliberate smirk/curl.
-    bool jaw_closed = jaw < 0.03f;
+    bool jaw_closed = jaw < 0.12f;
     if (jaw_closed) {
         if (dimpleMax > lookup_threshold(t, "smirk", "dimple", SMIRK_DIMPLE))
             return HASH_smirk;
@@ -181,24 +181,35 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     if (jaw > lookup_threshold(t, "a", "jawOpen", JAW_A))
         return HASH_a;
 
-    // Layer 3: Shaped vowels
-    if (b[IDX_mouthFunnel] > lookup_threshold(t, "o", "funnel", MOUTH_FUNNEL)
-        && jaw > lookup_threshold(t, "o", "jawOpen", 0.05f))
+    // Layer 3: Japanese vowel detection using combined ARKit parameters
+    // Each vowel requires MULTIPLE parameters to prevent rest false positives.
+    float mFunnel = b[IDX_mouthFunnel];
+    float mPucker = b[IDX_mouthPucker];
+    float mStretch = b[IDX_mouthStretchLeft] + b[IDX_mouthStretchRight];
+
+    // O (お): funnel + open jaw
+    if (mFunnel > lookup_threshold(t, "o", "funnel", 0.15f)
+        && jaw > lookup_threshold(t, "o", "jawOpen", 0.10f))
         return HASH_o;
-    if (b[IDX_mouthPucker] > lookup_threshold(t, "u", "pucker", MOUTH_PUCKER)
-        && jaw < lookup_threshold(t, "u", "jawOpen", 0.2f))
+
+    // U (う): pucker + funnel (double puckered)
+    if (mPucker > lookup_threshold(t, "u", "pucker", 0.20f)
+        && mFunnel > lookup_threshold(t, "u", "funnel", 0.08f))
         return HASH_u;
 
-    // Layer 4: Stretched vowel shapes (i = wide clenched, e = wide slightly open)
-    float mouthStretchSum = b[IDX_mouthStretchLeft] + b[IDX_mouthStretchRight];
-    if (mouthStretchSum > lookup_threshold(t, "stretchBase", "sum", 0.25f)) {
-        if (jaw < lookup_threshold(t, "i", "jawOpen", 0.10f))
-            return HASH_i;
-        if (jaw < lookup_threshold(t, "e", "jawOpen", 0.20f))
-            return HASH_e;
-    }
+    // I (い): stretched + closed jaw + NOT funneling (rest FP guard)
+    if (mStretch > lookup_threshold(t, "i", "stretchSum", 0.20f)
+        && jaw < lookup_threshold(t, "i", "jawOpen", 0.12f)
+        && mFunnel < 0.10f)
+        return HASH_i;
 
-    // Layer 5: Pure-size fallbacks
+    // E (え): stretched + moderately open
+    if (mStretch > lookup_threshold(t, "e", "stretchSum", 0.15f)
+        && jaw > lookup_threshold(t, "e", "jawOpen", 0.08f)
+        && jaw < lookup_threshold(t, "e", "jawMax", 0.20f))
+        return HASH_e;
+
+    // Layer 4: Pure-size fallbacks
     if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
         return HASH_open;
     if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF))
