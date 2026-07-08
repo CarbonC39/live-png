@@ -96,7 +96,7 @@ int run_run(const RunArgs& args) {
     }
 
     // 5. Build blend hash table
-    build_blend_hash_table();
+    build_blend_hash_table(mapping.custom_params);
 
     // 6. Load textures
     auto ctx = init_renderer(cfg.canvas.width, cfg.canvas.height);

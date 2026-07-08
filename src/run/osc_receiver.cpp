@@ -120,12 +120,20 @@ void apply_ema_filter() {
     }
 }
 
-void build_blend_hash_table() {
+void build_blend_hash_table(const std::vector<CustomParamMapping>& custom_params) {
     // Build from ARKit defaults
     for (int i = 0; i < 52; ++i) {
         g_blend_hashes[i] = {fnv1a_32(ARKIT_NAMES[i]), static_cast<uint8_t>(i)};
     }
     g_blend_count = 52;
+
+    // Register custom params from mapping_config.json
+    for (const auto& cp : custom_params) {
+        if (cp.index >= 52 && cp.index < MAX_BLEND_PARAMS && !cp.osc_address.empty()) {
+            g_blend_hashes[g_blend_count] = {fnv1a_32(cp.osc_address.c_str()), cp.index};
+            ++g_blend_count;
+        }
+    }
 
     // Sort for binary search
     std::sort(g_blend_hashes, g_blend_hashes + g_blend_count,
