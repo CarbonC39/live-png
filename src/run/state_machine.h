@@ -14,6 +14,10 @@ void init_debounce_states(std::vector<DebounceState>& states, size_t count);
 // Evaluators return fnv1a_32 hash of the state name
 uint32_t evaluate_eyes_l(const float blendshapes[]);
 uint32_t evaluate_eyes_r(const float blendshapes[]);
+uint32_t evaluate_brows_l(const float blendshapes[]);
+uint32_t evaluate_brows_r(const float blendshapes[]);
+uint32_t evaluate_mouth(const float blendshapes[]);
+uint32_t evaluate_face(const float blendshapes[]);
 
 // ARKit blend array indices (matching ARKIT_NAMES order)
 enum BlendIdx : uint8_t {
