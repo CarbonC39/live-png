@@ -164,14 +164,28 @@ struct BlendHashEntry {
 static std::vector<RenderItem>   g_render_items;
 static std::vector<StateEntry>   g_state_entries;
 static BlendHashEntry g_blend_hashes[MAX_BLEND_PARAMS]; // 最大 128, 启动时排序
-static float          g_blendshapes[MAX_BLEND_PARAMS];
+static float          g_raw_blendshapes[MAX_BLEND_PARAMS];  // drain_udp 写入, 不做滤波
+static float          g_blendshapes[MAX_BLEND_PARAMS];      // 每帧一次 EMA 滤波后, 供状态机消费
 static size_t         g_blend_count;
 
-### 3.3 OSC 零拷贝解析
+### 3.3 OSC 零拷贝解析 + 滤波解耦
 
-每帧 drain_udp: MSG_DONTWAIT 循环读到 EAGAIN，逐帧覆盖，最后仅保留最新一帧。
+**网络接收 (drain_udp):** MSG_DONTWAIT 循环读到 EAGAIN，逐帧覆盖 `g_raw_blendshapes`，不做滤波。
 
 ```cpp
+void drain_udp(int sockfd) {
+    char buf[2048];
+    while (true) {
+        ssize_t n = recvfrom(sockfd, buf, sizeof(buf), MSG_DONTWAIT, nullptr, nullptr);
+        if (n < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+            break;
+        }
+        if (n == 0) continue;
+        parse_osc_message(buf, n);  // 写入 g_raw_blendshapes, 仅保留最新值
+    }
+}
+
 void parse_osc_message(const char* buf, ssize_t len) {
     tosc_message osc;
     if (!tosc_readMessage(&osc, buf, (int)len)) return;
@@ -183,16 +197,29 @@ void parse_osc_message(const char* buf, ssize_t len) {
     size_t last_slash = key.rfind('/');
     if (last_slash != std::string_view::npos) key = key.substr(last_slash + 1);
 
-    // hash → 二分查找 → EMA 滤波写入
+    // hash → 二分查找 → 直接覆盖写入 raw (不做滤波)
     uint32_t h = fnv1a_32(key.data(), key.size());
-    auto* entry = bsearch_hash(h);   // std::lower_bound on g_blend_hashes
+    auto* entry = bsearch_hash(h);
     if (entry) {
-        float raw = tosc_getNextFloat(&osc);
-        float alpha = g_ema_alpha;  // default 0.3, from mapping_config.json
-        g_blendshapes[entry->index] = g_blendshapes[entry->index] * (1.0f - alpha) + raw * alpha;
+        g_raw_blendshapes[entry->index] = tosc_getNextFloat(&osc);
     }
 }
 ```
+
+**EMA 滤波 (主循环中, 每帧仅执行一次):**
+
+```cpp
+// 在 drain_udp 之后、force_symmetry + 状态机之前:
+float alpha = g_ema_alpha;  // default 0.3
+for (size_t i = 0; i < g_blend_count; ++i) {
+    g_blendshapes[i] = g_blendshapes[i] * (1.0f - alpha) + g_raw_blendshapes[i] * alpha;
+}
+```
+
+**设计要点:**
+- `parse_osc_message` 只负责覆盖写入最新 raw 值；即使单帧内同一参数被更新多次，也仅是覆盖，不累积滤波
+- EMA 滤波在主循环中每帧精确执行一次，平滑度与网络发包频率解耦
+- 如果 `g_raw_blendshapes[i]` 本帧未被更新，它保留上一帧的值 → 表情参数自然保持
 
 全程无 std::string, 无 new, 无 malloc。
 
@@ -324,8 +351,9 @@ if (debounce.current_hash != debounce.target_hash
 while (running) {
     uint64_t now_ms = SDL_GetTicks();
 
-    drain_udp(sockfd);                  // §3.3
-    apply_symmetry_overrides();         // §3.4 (可选)
+    drain_udp(sockfd);                  // §3.3 写入 g_raw_blendshapes
+    apply_ema_filter();                 // §3.3 每帧一次: raw → blendshapes
+    apply_symmetry_overrides();         // §3.4 (可选, 操作 g_blendshapes)
     for (each dynamic RenderItem):      // §3.5
         evaluate + debounce
 
@@ -423,28 +451,28 @@ psd_sdk 有 3 个文件需要平台适配：
 ### 6.2 Face Group 空状态处理
 
 若 face group 的 `normal` state 也不存在:
-- `fallback_state_hash` 设为 0
-- 渲染时若 `fallback_state_hash == 0` 且线性扫描未命中，跳过该 group（不渲染）
+- `fallback_state_hash` 设为 `UINT32_MAX` (哨兵值)
+- 渲染时若 `fallback_state_hash == UINT32_MAX` 且线性扫描未命中，跳过该 group（不渲染）
 - 对 static group，不存在此问题（必须存在对应纹理）
+- 哨兵值选用 `UINT32_MAX` 而非 `0`，避免与 FNV-1a 合法哈希值冲突（理论上可能算出 0）
 
 ### 6.3 窗口拖拽
 
-SDL3 中通过 `SDL_EVENT_MOUSE_BUTTON_DOWN` / `SDL_EVENT_MOUSE_MOTION` 实现窗口拖拽:
+使用 SDL3 原生 `SDL_SetWindowHitTest` API，由操作系统窗口管理器接管拖拽，零延迟:
 
 ```cpp
-if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) {
-    dragging = true;
-    SDL_GetGlobalMouseState(&drag_start_x, &drag_start_y);
-    SDL_GetWindowPosition(window, &win_start_x, &win_start_y);
-}
-if (e.type == SDL_EVENT_MOUSE_MOTION && dragging) {
-    float mx, my;
-    SDL_GetGlobalMouseState(&mx, &my);
-    SDL_SetWindowPosition(window, win_start_x + (mx - drag_start_x),
-                          win_start_y + (my - drag_start_y));
-}
-if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) dragging = false;
+// 启动时注册回调
+SDL_SetWindowHitTest(window, [](SDL_Window* win, const SDL_Point* area, void* data) {
+    // 窗口有像素的区域返回 SDL_HITTEST_DRAGGABLE，透明区域返回 SDL_HITTEST_NORMAL
+    return SDL_HITTEST_DRAGGABLE;
+}, nullptr);
 ```
+
+**优势:**
+- 操作系统原生拖拽管理，无鼠标-窗口脱节滞后感
+- 跨平台一致行为 (Windows DWM / X11 / Wayland 均由系统处理)
+- 无需手动跟踪鼠标状态、计算偏移量
+- 代码精简：3 行替代 ~15 行手动计算
 
 ### 6.4 mapping_config.json 完整格式
 
