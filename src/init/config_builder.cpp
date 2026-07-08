@@ -255,7 +255,5 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
             }
         }
     }
-
-
     return {cfg};
 }

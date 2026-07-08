@@ -101,29 +101,33 @@ RawLayerTree extract_layers(const std::string& psd_path)
     }
 
     // --- Iterate layers, tracking group hierarchy ---
-    // PSD groups are expressed as OPEN_FOLDER/CLOSED_FOLDER layer types.
-    // We maintain a stack of parent group names and prepend them to child
-    // layer names so that classify_group() in config_builder can work.
+    // PSD stores layers bottom-to-top (index 0 = bottommost).
+    // Group structure is top-to-bottom: a group header (OPEN_FOLDER or
+    // CLOSED_FOLDER — both are start markers, differing only in collapsed
+    // state) appears ABOVE its children, and SECTION_DIVIDER marks the
+    // end of the group.
+    //
+    // We therefore reverse-iterate (top-to-bottom) so that we encounter
+    // group start markers BEFORE their children. OPEN_FOLDER/CLOSED_FOLDER
+    // push onto the stack, SECTION_DIVIDER pops.
     std::vector<std::string> group_stack;
 
-    for (unsigned int i = 0; i < layerSection->layerCount; ++i)
+    for (int i = static_cast<int>(layerSection->layerCount) - 1; i >= 0; --i)
     {
         psd::Layer* layer = &layerSection->layers[i];
 
-        // Track group stack
-        if (layer->type == psd::layerType::OPEN_FOLDER)
+        // Both OPEN_FOLDER and CLOSED_FOLDER are group START markers.
+        // The only difference is whether the folder was collapsed in PS.
+        if (layer->type == psd::layerType::OPEN_FOLDER ||
+            layer->type == psd::layerType::CLOSED_FOLDER)
         {
             group_stack.push_back(layer->name.c_str());
             continue;
         }
-        if (layer->type == psd::layerType::CLOSED_FOLDER)
-        {
-            if (!group_stack.empty()) group_stack.pop_back();
-            continue;
-        }
-        // Skip section dividers
+        // SECTION_DIVIDER marks the END of a group
         if (layer->type == psd::layerType::SECTION_DIVIDER)
         {
+            if (!group_stack.empty()) group_stack.pop_back();
             continue;
         }
 
