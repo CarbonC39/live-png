@@ -188,13 +188,25 @@ static void parse_vts_frame(const char* buf, ssize_t len) {
         if (!item.contains("k") || !item.contains("v")) continue;
         if (!item["v"].is_number()) continue;
 
-        const std::string& key = item["k"].get_ref<const std::string&>();
+        // VTS sends PascalCase names (e.g. "EyeBlinkRight"), but our
+        // ARKIT_NAMES hash table uses camelCase ("eyeBlinkRight").
+        // Lowercase the key before hashing so they match.
+        std::string key = item["k"].get<std::string>();
+        for (char& c : key) c = static_cast<char>(::tolower(c));
         uint32_t h = fnv1a_32(key.data(), key.size());
         auto* entry = bsearch_local(h);
         if (entry) {
             g_raw_blendshapes[entry->index] = item["v"].get<float>();
             ++matched;
         } else {
+            // Log first unmatched key once for debugging
+            static std::unordered_set<std::string> unmatched_keys;
+            if (unmatched_keys.size() < 10) {
+                unmatched_keys.insert(key);
+                if (unmatched_keys.size() <= 10) {
+                    LOG_INFO("VTS: unmatched blend key: '%s'", key.c_str());
+                }
+            }
             ++unmatched;
         }
     }
