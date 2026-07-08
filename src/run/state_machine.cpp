@@ -21,16 +21,21 @@ float lookup_threshold(const std::unordered_map<std::string, ParamThresholds>& t
     return it->second;
 }
 
-static constexpr float EYE_CLOSED    = 0.5f;
-static constexpr float EYE_HALF      = 0.15f;
-static constexpr float EYE_SURPRISED = 0.08f;
-static constexpr float EYE_SMILE     = 0.3f;
-static constexpr float EYE_SMILE_BLINK_MAX = 0.35f;
-static constexpr float EYE_DOWN      = 0.3f;
+// Thresholds based on actual user ARKit data ranges:
+//   jaw(0.035-0.116), funnel(0.02-0.18), pucker(0.02-0.27)
+//   browDown(0.08-0.34), browOuterUp(always 0), browInnerUp(0.04-0.11)
+//   eyeWide(0-0.24), eyeSquint(0.18-0.50), eyeBlink(0-0.54)
 
-static constexpr float BROW_ANGRY     = 0.08f;
-static constexpr float BROW_SURPRISED = 0.1f;
-static constexpr float BROW_SAD       = 0.2f;
+static constexpr float EYE_CLOSED    = 0.45f;   // blink peak ~0.54
+static constexpr float EYE_HALF      = 0.12f;   // below blink range
+static constexpr float EYE_SURPRISED = 0.08f;   // eyeWide maximum 0.24
+static constexpr float EYE_SMILE     = 0.30f;   // eyeSquint range 0.18-0.50
+static constexpr float EYE_SMILE_BLINK_MAX = 0.35f;
+static constexpr float EYE_DOWN      = 0.30f;
+
+static constexpr float BROW_ANGRY     = 0.25f;  // resting range 0.16-0.22, peak 0.34
+static constexpr float BROW_SURPRISED = 0.08f;  // browOuterUp always 0, use browInnerUp
+static constexpr float BROW_SAD       = 0.08f;  // browInnerUp range 0.04-0.11, peak 0.11
 
 static constexpr float SMIRK_SMILE_MAX = 0.15f;
 static constexpr float SMIRK_SMILE_MIN = 0.05f;
@@ -38,12 +43,12 @@ static constexpr float SMIRK_DIMPLE    = 0.2f;
 static constexpr float CURL_ROLL    = 0.05f;
 static constexpr float CURL_SHRUG   = 0.05f;
 static constexpr float CURL_PUCKER  = 0.10f;
-static constexpr float CURL_FROWN   = 0.1f;
-static constexpr float MOUTH_FUNNEL = 0.30f;
-static constexpr float MOUTH_PUCKER = 0.30f;
-static constexpr float JAW_A        = 0.15f;
-static constexpr float JAW_OPEN     = 0.10f;
-static constexpr float JAW_HALF     = 0.06f;
+static constexpr float CURL_FROWN   = 0.05f;
+static constexpr float MOUTH_FUNNEL = 0.10f;   // funnel range 0.02-0.18
+static constexpr float MOUTH_PUCKER = 0.15f;   // pucker range 0.02-0.27
+static constexpr float JAW_A        = 0.12f;   // jaw peak ~0.116
+static constexpr float JAW_OPEN     = 0.08f;   // jaw midrange
+static constexpr float JAW_HALF     = 0.05f;   // jaw resting ~0.04
 static constexpr float MOUTH_SMILE  = 0.1f;
 
 static constexpr float CHEEK_PUFF = 0.3f;
@@ -86,7 +91,8 @@ uint32_t evaluate_eyes_l(const float b[], const std::unordered_map<std::string, 
         return HASH_half;
     // Surprised: primary = eyeWide, secondary = browInnerUp (anatomical proxy)
     if (b[IDX_eyeWideLeft] > lookup_threshold(t, "surprised", "eyeWideLeft", EYE_SURPRISED)
-        || (b[IDX_browInnerUp] > 0.15f && b[IDX_eyeWideLeft] > 0.05f))
+        || (b[IDX_browInnerUp] > lookup_threshold(t, "surprised", "browInnerUp", 0.08f)
+            && b[IDX_eyeWideLeft] > 0.05f))
         return HASH_surprised;
     // Smile: require mouth involvement + bilateral blink symmetry
     float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
@@ -108,7 +114,8 @@ uint32_t evaluate_eyes_r(const float b[], const std::unordered_map<std::string, 
     if (b[IDX_eyeBlinkRight] > lookup_threshold(t, "half", "eyeBlinkRight", EYE_HALF))
         return HASH_half;
     if (b[IDX_eyeWideRight] > lookup_threshold(t, "surprised", "eyeWideRight", EYE_SURPRISED)
-        || (b[IDX_browInnerUp] > 0.15f && b[IDX_eyeWideRight] > 0.05f))
+        || (b[IDX_browInnerUp] > lookup_threshold(t, "surprised", "browInnerUp", 0.08f)
+            && b[IDX_eyeWideRight] > 0.05f))
         return HASH_surprised;
     float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     float blinkDiff = std::abs(b[IDX_eyeBlinkLeft] - b[IDX_eyeBlinkRight]);
@@ -127,8 +134,9 @@ uint32_t evaluate_brows_l(const float b[], const std::unordered_map<std::string,
     init_state_hashes();
     if (b[IDX_browDownLeft] > lookup_threshold(t, "angry", "browDownLeft", BROW_ANGRY))
         return HASH_angry;
+    // browOuterUp is always 0 for this user — use browInnerUp as proxy
     if (b[IDX_browOuterUpLeft] > lookup_threshold(t, "surprised", "browOuterUpLeft", BROW_SURPRISED)
-        || b[IDX_browInnerUp] > 0.25f)
+        || b[IDX_browInnerUp] > lookup_threshold(t, "surprised", "browInnerUp", BROW_SURPRISED))
         return HASH_surprised;
     if (b[IDX_browInnerUp] > lookup_threshold(t, "sad", "browInnerUp", BROW_SAD))
         return HASH_sad;
@@ -140,7 +148,7 @@ uint32_t evaluate_brows_r(const float b[], const std::unordered_map<std::string,
     if (b[IDX_browDownRight] > lookup_threshold(t, "angry", "browDownRight", BROW_ANGRY))
         return HASH_angry;
     if (b[IDX_browOuterUpRight] > lookup_threshold(t, "surprised", "browOuterUpRight", BROW_SURPRISED)
-        || b[IDX_browInnerUp] > 0.25f)
+        || b[IDX_browInnerUp] > lookup_threshold(t, "surprised", "browInnerUp", BROW_SURPRISED))
         return HASH_surprised;
     if (b[IDX_browInnerUp] > lookup_threshold(t, "sad", "browInnerUp", BROW_SAD))
         return HASH_sad;

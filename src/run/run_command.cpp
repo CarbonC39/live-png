@@ -183,6 +183,32 @@ int run_run(const RunArgs& args) {
 
         apply_ema_filter();
 
+        // Debug log every 2 seconds for parameter tuning
+        { static uint64_t last = 0;
+          if (now_ms - last > 2000) {
+              last = now_ms;
+              float ms = g_blendshapes[43] + g_blendshapes[44];
+              float jaw = g_blendshapes[24];
+              float str = g_blendshapes[45] + g_blendshapes[46];
+              float fun = g_blendshapes[31], pck = g_blendshapes[37];
+              float frn = g_blendshapes[29] + g_blendshapes[30];
+              float ebL = g_blendshapes[8], ebR = g_blendshapes[9];
+              float esL = g_blendshapes[18], esR = g_blendshapes[19];
+              float ewL = g_blendshapes[20], ewR = g_blendshapes[21];
+              float bdL = g_blendshapes[0], bdR = g_blendshapes[1];
+              float boL = g_blendshapes[3], boR = g_blendshapes[4];
+              float biU = g_blendshapes[2];
+              LOG_INFO("jaw=%.3f sml=%.2f str=%.2f fun=%.2f pck=%.2f frn=%.2f",
+                       jaw, ms, str, fun, pck, frn);
+              LOG_INFO("   blL=%.2f blR=%.2f sqL=%.2f sqR=%.2f wdL=%.2f wdR=%.2f",
+                       ebL, ebR, esL, esR, ewL, ewR);
+              LOG_INFO("   bdL=%.2f bdR=%.2f boL=%.2f boR=%.2f biU=%.2f",
+                       bdL, bdR, boL, boR, biU);
+          }
+        }
+
+        // Force symmetry — must apply to g_raw_blendshapes BEFORE EMA.
+
         // State machine
         for (size_t i = 0; i < render_items.size(); ++i) {
             if (render_items[i].type == 0) continue; // static, no evaluation
