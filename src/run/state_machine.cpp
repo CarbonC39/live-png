@@ -12,7 +12,6 @@ void init_debounce_states(std::vector<DebounceState>& states, size_t count) {
     }
 }
 
-// --- Threshold lookup helper ---
 float lookup_threshold(
     const std::unordered_map<std::string, ParamThresholds>& thresholds,
     const char* state_name,
@@ -26,43 +25,41 @@ float lookup_threshold(
     return it->second;
 }
 
-// --- Default thresholds ---
-// Eyes
-static constexpr float EYE_CLOSED    = 0.8f;
-static constexpr float EYE_SMILE     = 0.6f;
-static constexpr float EYE_HALF      = 0.3f;
-static constexpr float EYE_SURPRISED = 0.15f;
-static constexpr float EYE_DOWN      = 0.6f;
-static constexpr float EYE_SMILE_BLINK_MAX = 0.15f;
+// ── Eyes ──
+static constexpr float EYE_CLOSED    = 0.65f;
+static constexpr float EYE_HALF      = 0.25f;
+static constexpr float EYE_SURPRISED = 0.12f;
+static constexpr float EYE_SMILE     = 0.4f;
+static constexpr float EYE_SMILE_BLINK_MAX = 0.3f;
+static constexpr float EYE_DOWN      = 0.5f;
 
-// Brows
-static constexpr float BROW_ANGRY     = 0.35f;
-static constexpr float BROW_SURPRISED = 0.35f;
-static constexpr float BROW_SAD       = 0.4f;
+// ── Brows ──
+static constexpr float BROW_ANGRY     = 0.25f;
+static constexpr float BROW_SURPRISED = 0.25f;
+static constexpr float BROW_SAD       = 0.3f;
 
-// Mouth
-static constexpr float SMIRK_DIFF      = 0.15f;
-static constexpr float SMIRK_MAX       = 0.25f;
-static constexpr float CURL_ROLL       = 0.2f;
-static constexpr float CURL_PUCKER     = 0.5f;
-static constexpr float MOUTH_FUNNEL    = 0.35f;
-static constexpr float MOUTH_PUCKER    = 0.35f;
-static constexpr float MOUTH_STRETCH   = 0.3f;
-static constexpr float MOUTH_E_SMILE   = 0.5f;
-static constexpr float JAW_A_LOW       = 0.25f;
-static constexpr float JAW_A_HIGH      = 0.5f;
-static constexpr float JAW_OPEN        = 0.5f;
-static constexpr float JAW_HALF        = 0.12f;
-static constexpr float MOUTH_SMILE     = 0.5f;
-static constexpr float MOUTH_SAD       = 0.5f;
+// ── Mouth ──
+static constexpr float SMIRK_DIFF  = 0.08f;
+static constexpr float SMIRK_MAX   = 0.15f;
+static constexpr float CURL_ROLL   = 0.1f;
+static constexpr float CURL_SHRUG  = 0.15f;
+static constexpr float CURL_PUCKER = 0.4f;
+static constexpr float MOUTH_FUNNEL  = 0.3f;
+static constexpr float MOUTH_PUCKER  = 0.3f;
+static constexpr float MOUTH_STRETCH = 0.25f;
+static constexpr float MOUTH_E_SMILE = 0.4f;
+static constexpr float JAW_OPEN      = 0.35f;
+static constexpr float JAW_HALF      = 0.1f;
+static constexpr float MOUTH_SMILE   = 0.4f;
+static constexpr float MOUTH_SAD     = 0.35f;
 
-// Face
-static constexpr float CHEEK_PUFF     = 0.3f;
-static constexpr float FACE_SMILE     = 0.3f;
+// ── Face ──
+static constexpr float CHEEK_PUFF = 0.25f;
+static constexpr float FACE_SMILE = 0.25f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
-static uint32_t HASH_smirk, HASH_curl, HASH_o, HASH_u, HASH_i, HASH_e, HASH_a, HASH_open;
+static uint32_t HASH_smirk, HASH_curl, HASH_o, HASH_u, HASH_i, HASH_e, HASH_open;
 static uint32_t HASH_puff;
 
 static bool hashes_inited = false;
@@ -82,7 +79,6 @@ static void init_state_hashes() {
     HASH_u         = fnv1a_32("u");
     HASH_i         = fnv1a_32("i");
     HASH_e         = fnv1a_32("e");
-    HASH_a         = fnv1a_32("a");
     HASH_open      = fnv1a_32("open");
     HASH_puff      = fnv1a_32("puff");
     hashes_inited = true;
@@ -90,7 +86,8 @@ static void init_state_hashes() {
 
 // ── Eyes ──
 // Priority: closed → half → surprised → smile → down → normal
-// smile requires mouth smile too (prevents blink false-positive)
+// "Smile" eyes = anime happy-squint. No mouth smile requirement since
+// the squint happens with ANY smile expression.
 uint32_t evaluate_eyes_l(const float b[], const std::unordered_map<std::string, ParamThresholds>& t) {
     init_state_hashes();
     if (b[IDX_eyeBlinkLeft] > lookup_threshold(t, "closed", "eyeBlinkLeft", EYE_CLOSED))
@@ -99,11 +96,8 @@ uint32_t evaluate_eyes_l(const float b[], const std::unordered_map<std::string, 
         return HASH_half;
     if (b[IDX_eyeWideLeft] > lookup_threshold(t, "surprised", "eyeWideLeft", EYE_SURPRISED))
         return HASH_surprised;
-    // Smile eyes require mouth smile too — prevents blink/squint false positives
-    float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     if (b[IDX_eyeSquintLeft] > lookup_threshold(t, "smile", "eyeSquintLeft", EYE_SMILE)
-        && b[IDX_eyeBlinkLeft] < lookup_threshold(t, "smile", "eyeBlinkLeft", EYE_SMILE_BLINK_MAX)
-        && mouthSmile > lookup_threshold(t, "smile", "mouthSmileSum", MOUTH_E_SMILE))
+        && b[IDX_eyeBlinkLeft] < lookup_threshold(t, "smile", "eyeBlinkLeft", EYE_SMILE_BLINK_MAX))
         return HASH_smile;
     if (b[IDX_eyeLookDownLeft] > lookup_threshold(t, "down", "eyeLookDownLeft", EYE_DOWN))
         return HASH_down;
@@ -118,20 +112,16 @@ uint32_t evaluate_eyes_r(const float b[], const std::unordered_map<std::string, 
         return HASH_half;
     if (b[IDX_eyeWideRight] > lookup_threshold(t, "surprised", "eyeWideRight", EYE_SURPRISED))
         return HASH_surprised;
-    float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     if (b[IDX_eyeSquintRight] > lookup_threshold(t, "smile", "eyeSquintRight", EYE_SMILE)
-        && b[IDX_eyeBlinkRight] < lookup_threshold(t, "smile", "eyeBlinkRight", EYE_SMILE_BLINK_MAX)
-        && mouthSmile > lookup_threshold(t, "smile", "mouthSmileSum", MOUTH_E_SMILE))
+        && b[IDX_eyeBlinkRight] < lookup_threshold(t, "smile", "eyeBlinkRight", EYE_SMILE_BLINK_MAX))
         return HASH_smile;
     if (b[IDX_eyeLookDownRight] > lookup_threshold(t, "down", "eyeLookDownRight", EYE_DOWN))
         return HASH_down;
     return HASH_normal;
 }
 
-// ── Brows (independent per-side) ──
-// Removed mutual-exclusion checks: brows are naturally linked, strict
-// exclusion causes false negatives. Each state checks only its own
-// primary activation parameter.
+// ── Brows ──
+// Pure single-parameter triggers — no cross-checks.
 uint32_t evaluate_brows_l(const float b[], const std::unordered_map<std::string, ParamThresholds>& t) {
     init_state_hashes();
     if (b[IDX_browDownLeft] > lookup_threshold(t, "angry", "browDownLeft", BROW_ANGRY))
@@ -155,7 +145,13 @@ uint32_t evaluate_brows_r(const float b[], const std::unordered_map<std::string,
 }
 
 // ── Mouth ──
-// Priority: smirk → curl → o → u → i → e → a → open → half → smile → sad → closed
+// Priority chain (divided into layers):
+//   1. Overrides (asymmetric): smirk, curl
+//   2. Closed-mouth emotions: sad, smile, closed
+//   3. Vowels (jaw+lip shape): o, u, i, e
+//   4. Open-mouth fallbacks: open, half
+// Closed-mouth emotions (sad/smile) come BEFORE open states because
+// you can smile or frown with your mouth shut while jawOpen > 0.
 uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, ParamThresholds>& t) {
     init_state_hashes();
     float mouthSmileDiff = std::abs(b[IDX_mouthSmileLeft] - b[IDX_mouthSmileRight]);
@@ -163,18 +159,24 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     float mouthSmileSum  = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     float mouthFrownSum  = b[IDX_mouthFrownLeft] + b[IDX_mouthFrownRight];
     float jaw = b[IDX_jawOpen];
-    float jawNarrow = b[IDX_mouthFunnel] + b[IDX_mouthPucker];
 
-    // Overrides: asymmetric expressions
+    // Layer 1: Overrides — asymmetric expressions
     if (mouthSmileDiff > lookup_threshold(t, "smirk", "mouthSmileDiff", SMIRK_DIFF)
         && mouthSmileMax > lookup_threshold(t, "smirk", "mouthSmileMax", SMIRK_MAX))
         return HASH_smirk;
     if (b[IDX_mouthRollLower] > lookup_threshold(t, "curl", "mouthRollLower", CURL_ROLL)
-        || b[IDX_mouthShrugLower] > lookup_threshold(t, "curl", "mouthShrugLower", CURL_ROLL)
+        || b[IDX_mouthShrugLower] > lookup_threshold(t, "curl", "mouthShrugLower", CURL_SHRUG)
         || b[IDX_mouthPucker] > lookup_threshold(t, "curl", "mouthPucker", CURL_PUCKER))
         return HASH_curl;
 
-    // Vowels — require jaw opening
+    // Layer 2: Closed-mouth emotions (independent of jawOpen)
+    if (mouthFrownSum > lookup_threshold(t, "sad", "mouthFrownSum", MOUTH_SAD))
+        return HASH_sad;
+    if (mouthSmileSum > lookup_threshold(t, "smile", "mouthSmileSum", MOUTH_SMILE)
+        && jaw < lookup_threshold(t, "smile", "jawOpen", 0.15f))
+        return HASH_smile;
+
+    // Layer 2.5: Vowels with shape + jaw
     if (b[IDX_mouthFunnel] > lookup_threshold(t, "o", "mouthFunnel", MOUTH_FUNNEL)
         && jaw > lookup_threshold(t, "o", "jawOpen", 0.1f))
         return HASH_o;
@@ -189,30 +191,17 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && jaw > lookup_threshold(t, "e", "jawOpen", 0.1f))
         return HASH_e;
 
-    // "a" — pure open, no lip deformation
-    if (jaw > lookup_threshold(t, "a", "jawOpen", JAW_A_LOW)
-        && jaw < lookup_threshold(t, "a_max", "jawOpen", JAW_A_HIGH)
-        && jawNarrow < 0.4f)  // not simultaneously funneling/puckering
-        return HASH_a;
-
-    // Fallbacks — openness
-    if (jaw >= lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
+    // Layer 3: Open-mouth fallbacks (generic size-based)
+    if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
         return HASH_open;
     if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF))
         return HASH_half;
-
-    // Static emotions
-    if (mouthSmileSum > lookup_threshold(t, "smile", "mouthSmileSum", MOUTH_SMILE)
-        && jaw < lookup_threshold(t, "smile", "jawOpen", 0.1f))
-        return HASH_smile;
-    if (mouthFrownSum > lookup_threshold(t, "sad", "mouthFrownSum", MOUTH_SAD))
-        return HASH_sad;
 
     return HASH_closed;
 }
 
 // ── Face ──
-// Face smile only triggers when eyes are open (prevents blink false-positive)
+// puff → open → half → smile (only when eyes fully open)
 uint32_t evaluate_face(const float b[], const std::unordered_map<std::string, ParamThresholds>& t) {
     init_state_hashes();
     if (b[IDX_cheekPuff] > lookup_threshold(t, "puff", "cheekPuff", CHEEK_PUFF))
