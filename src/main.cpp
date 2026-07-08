@@ -123,15 +123,16 @@ int main(int argc, char* argv[]) {
     }
 
     if (cmd == "run") {
-        if (argc < 3) {
-            LOG_ERROR("run requires an asset directory.");
-            return 1;
-        }
         RunArgs args;
-        args.asset_dir = argv[2];
+        args.asset_dir = ".";   // default: current directory
         args.port = 9000;
 
-        for (int i = 3; i < argc; ++i) {
+        // Optional positional argument: asset directory
+        const char* dir_arg = (argc >= 3 && argv[2][0] != '-') ? argv[2] : nullptr;
+        int opt_start = dir_arg ? 3 : 2;
+        if (dir_arg) args.asset_dir = dir_arg;
+
+        for (int i = opt_start; i < argc; ++i) {
             std::string arg = argv[i];
             if (arg == "-p" && i + 1 < argc) {
                 args.port = std::atoi(argv[++i]);

@@ -21,18 +21,22 @@ int run_run(const RunArgs& args) {
     std::string mapping_path = args.asset_dir + "/mapping_config.json";
     MappingOverride mapping = load_mapping_json(mapping_path);
 
-    // 2. Hash collision check
-    std::unordered_set<uint32_t> all_hashes;
+    // 2. Hash collision check (per-group: state hashes only need to be
+    //    unique within their own group. Cross-group collisions are fine
+    //    because the state machine lookup is always group-scoped.)
+    std::unordered_set<uint32_t> group_hashes;
     for (const auto& [name, gc] : cfg.groups) {
         uint32_t h = fnv1a_32(name.c_str());
-        if (!all_hashes.insert(h).second) {
+        if (!group_hashes.insert(h).second) {
             LOG_ERROR("FATAL: Hash collision for group '%s' (0x%08X)", name.c_str(), h);
             std::abort();
         }
+        std::unordered_set<uint32_t> state_hashes;
         for (const auto& [sname, sc] : gc.states) {
             uint32_t sh = fnv1a_32(sname.c_str());
-            if (!all_hashes.insert(sh).second) {
-                LOG_ERROR("FATAL: Hash collision for state '%s' (0x%08X)", sname.c_str(), sh);
+            if (!state_hashes.insert(sh).second) {
+                LOG_ERROR("FATAL: Hash collision for state '%s' in group '%s' (0x%08X)",
+                          sname.c_str(), name.c_str(), sh);
                 std::abort();
             }
         }
