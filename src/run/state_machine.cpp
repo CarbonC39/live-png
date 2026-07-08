@@ -183,7 +183,9 @@ uint32_t evaluate_face(const float b[], const std::unordered_map<std::string, Pa
     if (b[IDX_jawOpen] > lookup_threshold(t, "half", "jawOpen", 0.15f))
         return HASH_half;
     if (b[IDX_cheekSquintLeft] > lookup_threshold(t, "smile", "cheekSquintLeft", 0.5f)
-        || b[IDX_mouthSmileLeft] > lookup_threshold(t, "smile", "mouthSmileLeft", 0.5f))
+        || b[IDX_mouthSmileLeft] > lookup_threshold(t, "smile", "mouthSmileLeft", 0.5f)
+        || b[IDX_cheekSquintRight] > lookup_threshold(t, "smile", "cheekSquintRight", 0.5f)
+        || b[IDX_mouthSmileRight] > lookup_threshold(t, "smile", "mouthSmileRight", 0.5f))
         return HASH_smile;
     return HASH_normal;
 }
