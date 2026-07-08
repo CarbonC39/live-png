@@ -67,6 +67,9 @@ SplitResult center_split(const uint8_t* rgba, int w, int h, int layer_x, int can
         right = crop_aabb(right_rgba.data(), right_w, h);
         right.offset_x += split_x;
     }
+    fprintf(stderr, "[DEBUG] center_split: w=%d h=%d layer_x=%d center=%d split_x=%d -> left(%d,%d) right(%d,%d)\n",
+            w, h, layer_x, canvas_center_x, split_x,
+            left.w, left.h, right.w, right.h);
     return {std::move(left), std::move(right)};
 }
 
