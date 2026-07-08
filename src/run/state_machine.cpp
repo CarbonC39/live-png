@@ -48,7 +48,7 @@ static constexpr float MOUTH_SMILE  = 0.10f;
 static constexpr float CHEEK_PUFF   = 0.40f;
 static constexpr float FACE_SMILE   = 0.30f;
 static constexpr float FACE_JAW_HALF = 0.15f;
-static constexpr float FACE_JAW_OPEN = 0.25f;
+static constexpr float FACE_JAW_OPEN = 0.30f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
@@ -197,8 +197,10 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && mFunnel > lookup_threshold(t, "u", "funnel", 0.08f))
         return HASH_u;
 
-    // I (い): stretched + closed jaw + NOT funneling (rest FP guard)
+    // I (い): stretched + smile + closed jaw + NOT funneling
+    // Japanese 'i' requires mouthSmile to prevent drooping (ref: 0.3-0.5)
     if (mStretch > lookup_threshold(t, "i", "stretchSum", 0.20f)
+        && mouthSmileSum > lookup_threshold(t, "i", "smileSum", 0.15f)
         && jaw < lookup_threshold(t, "i", "jawOpen", 0.20f)
         && mFunnel < 0.10f)
         return HASH_i;
