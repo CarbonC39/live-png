@@ -46,8 +46,8 @@ static constexpr float MOUTH_FUNNEL  = 0.3f;
 static constexpr float MOUTH_PUCKER  = 0.3f;
 static constexpr float MOUTH_STRETCH = 0.25f;
 static constexpr float JAW_A         = 0.25f;
-static constexpr float JAW_OPEN      = 0.35f;
-static constexpr float JAW_HALF      = 0.1f;
+static constexpr float JAW_OPEN      = 0.18f;
+static constexpr float JAW_HALF      = 0.08f;
 static constexpr float MOUTH_SMILE   = 0.2f;
 
 static constexpr float CHEEK_PUFF = 0.25f;
