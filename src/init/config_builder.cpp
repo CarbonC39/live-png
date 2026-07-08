@@ -103,6 +103,9 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
         std::string group = classify_group(name_lower);
         if (!layer.visible && group.empty()) continue;
         CropResult cropped = crop_aabb(layer.rgba.data(), layer.width, layer.height);
+        // Make coordinates canvas-absolute by adding the layer's position
+        cropped.offset_x += layer.pos_x;
+        cropped.offset_y += layer.pos_y;
 
         if (group.empty()) {
             // Static layer
@@ -139,12 +142,17 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
             if ((group == "eyes" || group == "brows") && side.empty()) {
                 auto split = center_split(layer.rgba.data(), layer.width, layer.height,
                                           layer.pos_x, unscaled_center_x);
-                // left
+                // left (offsets from center_split are relative to layer origin;
+                // add pos_x/pos_y BEFORE scale so they get scaled too)
+                split.left.offset_x += layer.pos_x;
+                split.left.offset_y += layer.pos_y;
                 StateEntry se_l;
                 se_l.group = group; se_l.state = state; se_l.side = "l";
                 se_l.cropped = scale_layer(split.left, scale);
                 out_entries.push_back(std::move(se_l));
                 // right
+                split.right.offset_x += layer.pos_x;
+                split.right.offset_y += layer.pos_y;
                 StateEntry se_r;
                 se_r.group = group; se_r.state = state; se_r.side = "r";
                 se_r.cropped = scale_layer(split.right, scale);
