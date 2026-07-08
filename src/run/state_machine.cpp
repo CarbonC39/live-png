@@ -51,8 +51,10 @@ static constexpr float JAW_OPEN     = 0.12f;   // normal expression
 static constexpr float JAW_HALF     = 0.08f;   // above resting range (0.035-0.066)
 static constexpr float MOUTH_SMILE  = 0.1f;
 
-static constexpr float CHEEK_PUFF = 0.3f;
-static constexpr float FACE_SMILE = 0.15f;
+static constexpr float CHEEK_PUFF   = 0.40f;
+static constexpr float FACE_SMILE   = 0.30f;
+static constexpr float FACE_JAW_OPEN = 0.15f;   // face less sensitive than mouth (0.12)
+static constexpr float FACE_JAW_HALF = 0.10f;   // face less sensitive than mouth (0.08)
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
@@ -211,9 +213,11 @@ uint32_t evaluate_face(const float b[], const std::unordered_map<std::string, Pa
     init_state_hashes();
     if (b[IDX_cheekPuff] > lookup_threshold(t, "puff", "cheekPuff", CHEEK_PUFF))
         return HASH_puff;
-    if (b[IDX_jawOpen] > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
+    // Face jaw thresholds are higher than mouth's — face should not change
+    // with every minor lip movement.
+    if (b[IDX_jawOpen] > lookup_threshold(t, "open", "jawOpen", FACE_JAW_OPEN))
         return HASH_open;
-    if (b[IDX_jawOpen] > lookup_threshold(t, "half", "jawOpen", JAW_HALF))
+    if (b[IDX_jawOpen] > lookup_threshold(t, "half", "jawOpen", FACE_JAW_HALF))
         return HASH_half;
     bool eyes_normal = b[IDX_eyeBlinkLeft] < 0.15f && b[IDX_eyeBlinkRight] < 0.15f
                     && b[IDX_eyeSquintLeft] < 0.3f && b[IDX_eyeSquintRight] < 0.3f;
