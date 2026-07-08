@@ -185,7 +185,8 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && jaw < lookup_threshold(t, "i", "jawOpen", 0.2f))
         return HASH_i;
     if (mouthSmileSum > lookup_threshold(t, "e", "mouthSmileSum", MOUTH_E_SMILE)
-        && jaw > lookup_threshold(t, "e", "jawOpen", MOUTH_E_JAW))
+        && jaw > lookup_threshold(t, "e", "jawOpen", MOUTH_E_JAW)
+        && jaw < lookup_threshold(t, "e_max", "jawOpen", 0.4f))  // e is short/narrow — not wide
         return HASH_e;
 
     // Closed-mouth emotions (before open/half, so a genuine smile with
