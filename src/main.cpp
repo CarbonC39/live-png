@@ -2,6 +2,9 @@
 #include <cstring>
 #include <cstdlib>
 #include <string>
+#include <vector>
+#include <sys/stat.h>
+#include <dirent.h>
 #include "common/config_types.h"
 #include "common/logger.h"
 
@@ -45,16 +48,15 @@ int main(int argc, char* argv[]) {
     }
 
     if (cmd == "init") {
-        if (argc < 3) {
-            LOG_ERROR("init requires an input PSD file.");
-            return 1;
-        }
         InitArgs args;
-        args.psd_path = argv[2];
-        args.output_dir = args.psd_path + "_export";
         args.scale = 1.0f;
 
-        for (int i = 3; i < argc; ++i) {
+        // Determine psd_path: explicit arg, or scan directory
+        const char* path_arg = (argc >= 3 && argv[2][0] != '-') ? argv[2] : nullptr;
+        int opt_start = path_arg ? 3 : 2;
+
+        // Parse options
+        for (int i = opt_start; i < argc; ++i) {
             std::string arg = argv[i];
             if (arg == "-o" && i + 1 < argc) {
                 args.output_dir = argv[++i];
@@ -69,6 +71,61 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
         }
+
+        if (path_arg) {
+            args.psd_path = path_arg;
+        } else {
+            args.psd_path = ".";  // scan current directory
+        }
+
+        // If psd_path is a directory, scan for PSDs
+        struct stat st;
+        if (stat(args.psd_path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
+            std::vector<std::string> psds;
+            DIR* dir = opendir(args.psd_path.c_str());
+            if (dir) {
+                struct dirent* ent;
+                while ((ent = readdir(dir)) != nullptr) {
+                    const char* name = ent->d_name;
+                    size_t len = std::strlen(name);
+                    if (len > 4
+                        && name[len-4] == '.'
+                        && (name[len-3] == 'p' || name[len-3] == 'P')
+                        && (name[len-2] == 's' || name[len-2] == 'S')
+                        && (name[len-1] == 'd' || name[len-1] == 'D')) {
+                        std::string full = args.psd_path + "/" + name;
+                        // Filter out _export dirs that might contain copies
+                        psds.push_back(full);
+                    }
+                }
+                closedir(dir);
+            }
+            if (psds.size() == 0) {
+                LOG_ERROR("No .psd file found in '%s'", args.psd_path.c_str());
+                return 1;
+            }
+            if (psds.size() > 1) {
+                LOG_ERROR("Multiple PSDs found in '%s', please specify one:", args.psd_path.c_str());
+                for (const auto& p : psds) {
+                    std::fprintf(stderr, "  %s\n", p.c_str());
+                }
+                return 1;
+            }
+            args.psd_path = psds[0];
+        }
+
+        // Default output dir: psd_path minus .psd + "_export"
+        if (args.output_dir.empty()) {
+            args.output_dir = args.psd_path;
+            // strip .psd extension
+            if (args.output_dir.size() > 4) {
+                size_t dot = args.output_dir.rfind(".psd");
+                if (dot == std::string::npos) dot = args.output_dir.rfind(".PSD");
+                if (dot != std::string::npos) args.output_dir = args.output_dir.substr(0, dot);
+            }
+            args.output_dir += "_export";
+        }
+
         return run_init(args);
     }
 
