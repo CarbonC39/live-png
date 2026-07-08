@@ -105,18 +105,14 @@ int init_tracking(int port, const std::string& vts_ip) {
         g_vts_active = true;
         g_vts_iphone_ip = vts_ip;
         g_vts_data_port = port;
-        LOG_INFO("Tracking protocol: VTube Studio JSON (port %d, iPhone %s)",
-                 port, vts_ip.c_str());
         trigger_vts_handshake(0);
     } else {
-        LOG_INFO("Tracking protocol: standard OSC (port %d)", port);
     }
 
     return g_sockfd;
 }
 
 static bool g_vts_first_frame = true;
-static uint64_t g_vts_last_waiting_log_ms = 0;
 
 void trigger_vts_handshake(uint64_t current_ms) {
     if (!g_vts_active || g_sockfd < 0) return;
@@ -163,76 +159,22 @@ static void parse_osc_frame(char* buf, ssize_t len) {
 
 static void parse_vts_frame(const char* buf, ssize_t len) {
     auto j = json::parse(buf, buf + len, nullptr, false);
-    if (j.is_discarded()) {
-        LOG_INFO("VTS: JSON parse failed for %zd bytes", len);
-        return;
-    }
-    if (!j.contains("BlendShapes") || !j["BlendShapes"].is_array()) {
-        if (g_vts_first_frame) {
-            // Dump available keys once so we know what we're working with
-            std::string keys;
-            for (auto& [k, v] : j.items()) keys += k + " ";
-            LOG_INFO("VTS: no BlendShapes array. FaceFound=%s, keys=[%s]",
-                     j.value("FaceFound", false) ? "true" : "false", keys.c_str());
-        }
-        return;
-    }
+    if (j.is_discarded()) return;
+    if (!j.contains("BlendShapes") || !j["BlendShapes"].is_array()) return;
 
-    if (g_vts_first_frame) {
-        LOG_INFO("VTS: first tracking frame received — connection OK, %zu blendshapes",
-                 j["BlendShapes"].size());
-        g_vts_first_frame = false;
-    }
-
-    // BlendShapes is an array of { "k": "EyeBlinkRight", "v": 0.053 } objects.
-    int matched = 0, unmatched = 0;
     for (const auto& item : j["BlendShapes"]) {
         if (!item.contains("k") || !item.contains("v")) continue;
         if (!item["v"].is_number()) continue;
 
-        // VTS sends PascalCase names (e.g. "EyeBlinkRight"), but our
-        // ARKIT_NAMES hash table uses camelCase ("eyeBlinkRight").
-        // Lowercase the key before hashing so they match.
+        // VTS sends PascalCase (e.g. "EyeBlinkRight"), we lowercase
+        // to match our ARKIT_NAMES hash table (camelCase).
         std::string key = item["k"].get<std::string>();
         for (char& c : key) c = static_cast<char>(::tolower(c));
         uint32_t h = fnv1a_32(key.data(), key.size());
         auto* entry = bsearch_local(h);
         if (entry) {
             g_raw_blendshapes[entry->index] = item["v"].get<float>();
-            ++matched;
-        } else {
-            // Log first unmatched key once for debugging
-            static std::unordered_set<std::string> unmatched_keys;
-            if (unmatched_keys.size() < 10) {
-                unmatched_keys.insert(key);
-                if (unmatched_keys.size() <= 10) {
-                    LOG_INFO("VTS: unmatched blend key: '%s'", key.c_str());
-                }
-            }
-            ++unmatched;
         }
-    }
-
-    // Log stats every 2 seconds
-    static uint64_t last_stats_ms = 0;
-    static int frame_count = 0;
-    static int total_matched = 0, total_unmatched = 0;
-    total_matched += matched;
-    total_unmatched += unmatched;
-    ++frame_count;
-
-    uint64_t now = j.value("Timestamp", 0ULL);
-    if (now - last_stats_ms > 2000) {
-        LOG_INFO("VTS: %d frames in 2s, avg %d matched/frame, %d unmatched/frame",
-                 frame_count, total_matched / std::max(frame_count, 1),
-                 total_unmatched / std::max(frame_count, 1));
-        // Sample a few raw blendshape values
-        LOG_INFO("VTS: sample values — jawOpen=%.3f eyeBlinkLeft=%.3f mouthSmileLeft=%.3f",
-                 g_raw_blendshapes[24], g_raw_blendshapes[8], g_raw_blendshapes[43]);
-        last_stats_ms = now;
-        frame_count = 0;
-        total_matched = 0;
-        total_unmatched = 0;
     }
 }
 
@@ -240,14 +182,8 @@ void drain_udp(int sockfd, uint64_t current_ms) {
     if (g_vts_active && (current_ms - g_last_handshake_ms) > 4000) {
         trigger_vts_handshake(current_ms);
     }
-    if (g_vts_active && g_vts_first_frame
-        && (current_ms - g_vts_last_waiting_log_ms) > 10000) {
-        LOG_INFO("VTS: still waiting for tracking data... (check VTS app is running and sending)");
-        g_vts_last_waiting_log_ms = current_ms;
-    }
 
     char buf[8192];
-    int pkts = 0;
     while (true) {
         ssize_t n = recvfrom(sockfd, buf, sizeof(buf) - 1, MSG_DONTWAIT, nullptr, nullptr);
         if (n < 0) {
@@ -257,7 +193,6 @@ void drain_udp(int sockfd, uint64_t current_ms) {
         if (n <= 0) continue;
 
         buf[n] = '\0';
-        ++pkts;
 
         // Magic byte routing: '{' = JSON (VTS), '/' = OSC
         if (buf[0] == '{') {
@@ -265,15 +200,6 @@ void drain_udp(int sockfd, uint64_t current_ms) {
         } else if (buf[0] == '/') {
             parse_osc_frame(buf, n);
         }
-    }
-
-    static uint64_t last_pkt_log_ms = 0;
-    static int total_pkts = 0;
-    total_pkts += pkts;
-    if (pkts > 0 && current_ms - last_pkt_log_ms > 2000) {
-        LOG_INFO("VTS: %d UDP packets/2s", total_pkts);
-        last_pkt_log_ms = current_ms;
-        total_pkts = 0;
     }
 }
 
