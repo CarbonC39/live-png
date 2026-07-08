@@ -8,6 +8,8 @@ struct RawLayer {
     std::vector<uint8_t> rgba;  // RGBA8888, top-left origin, layer-native resolution
     int width = 0;
     int height = 0;
+    int pos_x = 0;
+    int pos_y = 0;
     bool visible = true;
 };
 

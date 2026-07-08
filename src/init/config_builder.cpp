@@ -134,7 +134,8 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
             // Center split for eyes/brows without _l/_r
             std::vector<StateEntry> out_entries;
             if ((group == "eyes" || group == "brows") && side.empty()) {
-                auto split = center_split(layer.rgba.data(), layer.width, layer.height);
+                auto split = center_split(layer.rgba.data(), layer.width, layer.height,
+                                          layer.pos_x, cfg.canvas.center_x);
                 // left
                 StateEntry se_l;
                 se_l.group = group; se_l.state = state; se_l.side = "l";
@@ -149,18 +150,22 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
             // Mirror derivation for smirk/curl without _l/_r
             else if ((state == "smirk" || state == "curl") && side.empty()) {
                 // Default as _r
+                CropResult cropped_scaled = scale_layer(cropped, scale);
+
                 StateEntry se_r;
                 se_r.group = group; se_r.state = state; se_r.side = "r";
-                se_r.cropped = scale_layer(cropped, scale);
-                out_entries.push_back(std::move(se_r));
+                se_r.cropped = cropped_scaled;  // copy for _r
+                // Mirror offset for _l
+                int old_x = cropped_scaled.offset_x;
+                int w = cropped_scaled.w;
+                int mirror_x = derive_mirror_offset_x(cfg.canvas.center_x, old_x, w);
 
                 StateEntry se_l;
                 se_l.group = group; se_l.state = state; se_l.side = "l";
-                se_l.cropped = se_r.cropped;  // Same RGBA data
-                // Mirror offset
-                int old_x = se_r.cropped.offset_x;
-                int w = se_r.cropped.w;
-                se_l.cropped.offset_x = derive_mirror_offset_x(cfg.canvas.center_x, old_x, w);
+                se_l.cropped = std::move(cropped_scaled);  // move RGBA into _l
+                se_l.cropped.offset_x = mirror_x;
+
+                out_entries.push_back(std::move(se_r));
                 out_entries.push_back(std::move(se_l));
             } else {
                 StateEntry se;

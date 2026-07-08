@@ -42,14 +42,31 @@ CropResult crop_aabb(const uint8_t* rgba, int w, int h) {
     }
     return result;
 }
+SplitResult center_split(const uint8_t* rgba, int w, int h, int layer_x, int canvas_center_x) {
+    int split_x = canvas_center_x - layer_x;
 
-SplitResult center_split(const uint8_t* rgba, int w, int h) {
-    int mid = w / 2;
-    // Left half: [0, mid)
-    CropResult left  = crop_aabb(rgba, mid, h);
-    // Right half: [mid, w), adjust offset_x
-    CropResult right = crop_aabb(rgba + static_cast<size_t>(mid) * 4, w - mid, h);
-    right.offset_x += mid;
+    if (split_x < 0) split_x = 0;
+    if (split_x > w) split_x = w;
+
+    int left_w = split_x;
+    int right_w = w - split_x;
+
+    CropResult left, right;
+    if (left_w > 0) {
+        std::vector<uint8_t> left_rgba(left_w * h * 4, 0);
+        for (int y = 0; y < h; ++y) {
+            std::memcpy(&left_rgba[y * left_w * 4], &rgba[y * w * 4], left_w * 4);
+        }
+        left = crop_aabb(left_rgba.data(), left_w, h);
+    }
+    if (right_w > 0) {
+        std::vector<uint8_t> right_rgba(right_w * h * 4, 0);
+        for (int y = 0; y < h; ++y) {
+            std::memcpy(&right_rgba[y * right_w * 4], &rgba[y * w * 4 + split_x * 4], right_w * 4);
+        }
+        right = crop_aabb(right_rgba.data(), right_w, h);
+        right.offset_x += split_x;
+    }
     return {std::move(left), std::move(right)};
 }
 

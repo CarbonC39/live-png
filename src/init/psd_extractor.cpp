@@ -163,9 +163,13 @@ RawLayerTree extract_layers(const std::string& psd_path)
         // UTF-16 via layer->utf16Name, but that requires proper conversion on Linux)
         raw.name = std::move(full_name);
 
-        raw.visible = (layer->isVisible != 0);
+        // Layer position within the PSD canvas
+        raw.pos_x   = static_cast<int>(layer->left);
+        raw.pos_y   = static_cast<int>(layer->top);
         raw.width   = static_cast<int>(layer->right - layer->left);
         raw.height  = static_cast<int>(layer->bottom - layer->top);
+
+        raw.visible = (layer->isVisible != 0);
 
         if (raw.width > 0 && raw.height > 0)
         {

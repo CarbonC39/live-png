@@ -17,7 +17,7 @@ struct SplitResult {
     CropResult right;
 };
 
-SplitResult center_split(const uint8_t* rgba, int w, int h);
+SplitResult center_split(const uint8_t* rgba, int w, int h, int layer_x, int canvas_center_x);
 int derive_mirror_offset_x(int center_x, int old_offset_x, int width);
 
 CropResult scale_layer(const CropResult& in, float scale);
