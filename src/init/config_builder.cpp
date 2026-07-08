@@ -73,7 +73,7 @@ static std::string extract_side(const std::string& name_lower) {
     return "";
 }
 
-ConfigData build_config(const RawLayerTree& tree, float scale) {
+BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::string& output_dir) {
     ConfigData cfg;
     cfg.canvas.width    = static_cast<int>(tree.canvas_width * scale);
     cfg.canvas.height   = static_cast<int>(tree.canvas_height * scale);
@@ -116,6 +116,10 @@ ConfigData build_config(const RawLayerTree& tree, float scale) {
             sc.h = cropped.h;
             sc.mirror = false;
             cfg.groups[layer.name] = {"static", {{"", std::move(sc)}}};
+
+            // Export static layer PNG
+            std::string filepath = output_dir + "/" + layer.name + ".png";
+            export_png(filepath, cropped.rgba.data(), cropped.w, cropped.h);
         } else {
             // Dynamic group
             std::string state = extract_state(name_lower, group);
@@ -176,6 +180,10 @@ ConfigData build_config(const RawLayerTree& tree, float scale) {
                 sc.h = se.cropped.h;
                 sc.mirror = (se.side == "l" && (state == "smirk" || state == "curl"));
                 cfg.groups[group].states[full_state] = std::move(sc);
+
+                // Export dynamic layer PNG
+                std::string filepath = output_dir + "/" + group + "_" + full_state + ".png";
+                export_png(filepath, se.cropped.rgba.data(), se.cropped.w, se.cropped.h);
             }
         }
     }
@@ -237,5 +245,5 @@ ConfigData build_config(const RawLayerTree& tree, float scale) {
     }
 
 
-    return cfg;
+    return {cfg};
 }

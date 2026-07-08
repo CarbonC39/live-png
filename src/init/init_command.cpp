@@ -67,21 +67,12 @@ int run_init(const InitArgs& args) {
     // Extract layers
     auto tree = extract_layers(args.psd_path);
 
-    // Build config
-    auto cfg = build_config(tree, args.scale);
-
-    // Export PNGs
-    for (const auto& [group_name, gc] : cfg.groups) {
-        // Re-extract the original layer data for PNG export
-        // (build_config already did AABB/scale; we need to persist the processed RGBA)
-        // For efficiency, config_builder should also return the processed RGBA data.
-        // SIMPLIFICATION: We re-process here by finding the matching layer and re-applying.
-        // In production, this is a single-pass pipeline. For now, two-pass is acceptable.
-    }
+    // Build config and export PNGs (single pass)
+    auto result = build_and_export(tree, args.scale, args.output_dir);
 
     // Write config.json
     std::string config_path = args.output_dir + "/config.json";
-    write_config_json(cfg, config_path);
+    write_config_json(result.config, config_path);
 
     LOG_INFO("Init complete. Assets written to %s", args.output_dir.c_str());
     return 0;
