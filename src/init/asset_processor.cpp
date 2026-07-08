@@ -60,3 +60,27 @@ int derive_mirror_offset_x(int center_x, int old_offset_x, int width) {
     //              = 2 * center_x - old_offset_x - width
     return 2 * center_x - old_offset_x - width;
 }
+
+#define STB_IMAGE_RESIZE_IMPLEMENTATION
+#include "deprecated/stb_image_resize.h"
+#include "stb_image_write.h"
+
+CropResult scale_layer(const CropResult& in, float scale) {
+    if (scale == 1.0f || in.w <= 0 || in.h <= 0) return in;
+
+    CropResult out;
+    out.w = static_cast<int>(in.w * scale);
+    out.h = static_cast<int>(in.h * scale);
+    out.offset_x = static_cast<int>(in.offset_x * scale);
+    out.offset_y = static_cast<int>(in.offset_y * scale);
+    out.rgba.resize(static_cast<size_t>(out.w) * out.h * 4);
+
+    stbir_resize_uint8(in.rgba.data(), in.w, in.h, 0,
+                       out.rgba.data(), out.w, out.h, 0, 4);
+    return out;
+}
+
+bool export_png(const std::string& path, const uint8_t* rgba, int w, int h) {
+    if (w <= 0 || h <= 0) return false;
+    return stbi_write_png(path.c_str(), w, h, 4, rgba, w * 4) != 0;
+}

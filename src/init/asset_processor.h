@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 #include <vector>
 #include <cstdint>
 
@@ -18,3 +19,6 @@ struct SplitResult {
 
 SplitResult center_split(const uint8_t* rgba, int w, int h);
 int derive_mirror_offset_x(int center_x, int old_offset_x, int width);
+
+CropResult scale_layer(const CropResult& in, float scale);
+bool export_png(const std::string& path, const uint8_t* rgba, int w, int h);
