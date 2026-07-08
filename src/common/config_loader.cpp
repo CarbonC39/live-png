@@ -23,8 +23,9 @@ ConfigData load_config_json(const std::string& path) {
     ConfigData cfg;
 
     // canvas
-    if (!j.contains("canvas") || !j["canvas"].contains("width")) {
-        LOG_ERROR("config.json missing canvas.width");
+    if (!j.contains("canvas") || !j["canvas"].contains("width")
+        || !j["canvas"].contains("height") || !j["canvas"].contains("center_x")) {
+        LOG_ERROR("config.json missing canvas.width/height/center_x");
         std::exit(1);
     }
     cfg.canvas.width    = j["canvas"]["width"].get<int>();
@@ -37,6 +38,10 @@ ConfigData load_config_json(const std::string& path) {
         std::exit(1);
     }
     for (const auto& entry : j["render_order"]) {
+        if (!entry.contains("group") || !entry.contains("type")) {
+            LOG_ERROR("config.json render_order entry missing group or type");
+            std::exit(1);
+        }
         RenderOrderEntry roe;
         roe.group = entry["group"].get<std::string>();
         roe.type  = entry["type"].get<std::string>();
@@ -49,10 +54,19 @@ ConfigData load_config_json(const std::string& path) {
         std::exit(1);
     }
     for (const auto& [name, g] : j["groups"].items()) {
+        if (!g.contains("type")) {
+            LOG_ERROR("config.json group '%s' missing type", name.c_str());
+            std::exit(1);
+        }
         GroupConfig gc;
         gc.type = g["type"].get<std::string>();
 
         if (gc.type == "static") {
+            if (!g.contains("texture") || !g.contains("x") || !g.contains("y")
+                || !g.contains("w") || !g.contains("h")) {
+                LOG_ERROR("config.json group '%s' missing texture/x/y/w/h", name.c_str());
+                std::exit(1);
+            }
             StateConfig sc;
             sc.texture = g["texture"].get<std::string>();
             sc.x = g["x"].get<int>();
@@ -62,6 +76,10 @@ ConfigData load_config_json(const std::string& path) {
             sc.mirror = g.value("mirror", false);
             gc.states[""] = std::move(sc);
         } else {
+            if (!g.contains("states")) {
+                LOG_ERROR("config.json group '%s' missing states", name.c_str());
+                std::exit(1);
+            }
             for (const auto& [state_name, s] : g["states"].items()) {
                 StateConfig sc;
                 sc.texture = s["texture"].get<std::string>();
