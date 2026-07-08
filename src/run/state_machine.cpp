@@ -153,11 +153,15 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     float dimpleMax      = std::max(b[IDX_mouthDimpleLeft], b[IDX_mouthDimpleRight]);
     float frownMax       = std::max(b[IDX_mouthFrownLeft], b[IDX_mouthFrownRight]);
 
-    // 1. Extreme jaw dominance
+    // 1. Open jaw dominance — catch all openness first
+    if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
+        return HASH_OPEN;
+
+    // 2. Extreme wide (only if Open didn't catch it — reserved for rare events)
     if (jaw > lookup_threshold(t, "a", "jawOpen", JAW_A))
         return HASH_A;
 
-    // 2. High lip manipulation (Pucker/Funnel)
+    // 3. High lip manipulation (Pucker/Funnel)
     // U requires near-closed jaw — it's a closed-mouth shape.
     // Without jaw guard, slight pucker during speech blocks Open.
     if (mPucker > lookup_threshold(t, "u", "pucker", MOUTH_PUCKER) && jaw < 0.15f)
@@ -187,8 +191,6 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         return HASH_CURL;
 
     // 5. Fallbacks
-    if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
-        return HASH_OPEN;
     if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF) || mStretch > 0.20f)
         return HASH_HALF;
     if (b[IDX_browInnerUp] > lookup_threshold(t, "sad", "browInnerUp", BROW_SAD))
