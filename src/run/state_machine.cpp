@@ -40,15 +40,15 @@ static constexpr float CURL_PUCKER  = 0.10f;
 static constexpr float CURL_FROWN   = 0.05f;
 static constexpr float MOUTH_FUNNEL = 0.25f;
 static constexpr float MOUTH_PUCKER = 0.30f;
-static constexpr float JAW_HALF     = 0.15f;
-static constexpr float JAW_OPEN     = 0.30f;
+static constexpr float JAW_HALF     = 0.10f;
+static constexpr float JAW_OPEN     = 0.25f;
 static constexpr float JAW_A        = 0.45f;
 static constexpr float MOUTH_SMILE  = 0.10f;
 
 static constexpr float CHEEK_PUFF   = 0.40f;
 static constexpr float FACE_SMILE   = 0.30f;
 static constexpr float FACE_JAW_HALF = 0.20f;
-static constexpr float FACE_JAW_OPEN = 0.30f;
+static constexpr float FACE_JAW_OPEN = 0.35f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
@@ -199,7 +199,7 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
 
     // I (い): stretched + closed jaw + NOT funneling (rest FP guard)
     if (mStretch > lookup_threshold(t, "i", "stretchSum", 0.20f)
-        && jaw < lookup_threshold(t, "i", "jawOpen", 0.12f)
+        && jaw < lookup_threshold(t, "i", "jawOpen", 0.15f)
         && mFunnel < 0.10f)
         return HASH_i;
 
