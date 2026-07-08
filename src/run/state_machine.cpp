@@ -165,10 +165,11 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         return HASH_O;
 
     // 3. Horizontal constraints (Smile vs I vs E)
-    // I requires funnelGuard — genuine 'i' keeps mouth flat, smiles can funnel slightly
     if (mouthSmileSum > lookup_threshold(t, "smile", "smileSum", MOUTH_SMILE)) {
+        // I: stretched-closed smile (Japanese 'i') — very specific shape
         if (mStretch > 0.20f && jaw < 0.15f && mFunnel < 0.10f) return HASH_I;
-        return HASH_SMILE;
+        // Smile: closed-mouth only — open-mouth grin falls through to Open
+        if (jaw < 0.20f) return HASH_SMILE;
     }
 
     if (mStretch > lookup_threshold(t, "e", "stretchSum", 0.25f) && jaw > 0.10f)
