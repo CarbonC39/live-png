@@ -113,6 +113,8 @@ int init_tracking(int port, const std::string& vts_ip) {
     return g_sockfd;
 }
 
+static uint64_t g_vts_last_waiting_log_ms = 0;
+
 void trigger_vts_handshake(uint64_t current_ms) {
     if (!g_vts_active || g_sockfd < 0) return;
 
@@ -127,6 +129,11 @@ void trigger_vts_handshake(uint64_t current_ms) {
     sendto(g_sockfd, payload.data(), payload.size(), 0,
            reinterpret_cast<sockaddr*>(&target), sizeof(target));
     g_last_handshake_ms = current_ms;
+
+    if (g_vts_first_frame) {
+        LOG_INFO("VTS: handshake sent to %s:21412, waiting for tracking data...",
+                 g_vts_iphone_ip.c_str());
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -151,10 +158,17 @@ static void parse_osc_frame(char* buf, ssize_t len) {
     }
 }
 
+static bool g_vts_first_frame = true;
+
 static void parse_vts_frame(const char* buf, ssize_t len) {
     auto j = json::parse(buf, buf + len, nullptr, false);
     if (j.is_discarded()) return;
     if (!j.contains("BlendShapes") || !j["BlendShapes"].is_array()) return;
+
+    if (g_vts_first_frame) {
+        LOG_INFO("VTS: first tracking frame received — connection OK");
+        g_vts_first_frame = false;
+    }
 
     const auto& bs = j["BlendShapes"];
     size_t count = std::min(bs.size(), static_cast<size_t>(52));
@@ -168,6 +182,12 @@ static void parse_vts_frame(const char* buf, ssize_t len) {
 void drain_udp(int sockfd, uint64_t current_ms) {
     if (g_vts_active && (current_ms - g_last_handshake_ms) > 4000) {
         trigger_vts_handshake(current_ms);
+    }
+    // If still waiting for first VTS frame, log every 10 seconds
+    if (g_vts_active && g_vts_first_frame
+        && (current_ms - g_vts_last_waiting_log_ms) > 10000) {
+        LOG_INFO("VTS: still waiting for tracking data... (check VTS app is running and sending)");
+        g_vts_last_waiting_log_ms = current_ms;
     }
 
     char buf[8192];
