@@ -66,7 +66,7 @@ int derive_mirror_offset_x(int center_x, int old_offset_x, int width) {
 #include "stb_image_write.h"
 
 CropResult scale_layer(const CropResult& in, float scale) {
-    if (scale == 1.0f || in.w <= 0 || in.h <= 0) return in;
+    if (scale <= 0.0f || scale == 1.0f || in.w <= 0 || in.h <= 0) return in;
 
     CropResult out;
     out.w = static_cast<int>(in.w * scale);
