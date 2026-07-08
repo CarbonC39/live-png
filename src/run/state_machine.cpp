@@ -46,15 +46,15 @@ static constexpr float CURL_PUCKER  = 0.10f;
 static constexpr float CURL_FROWN   = 0.05f;
 static constexpr float MOUTH_FUNNEL = 0.10f;   // funnel range 0.02-0.18
 static constexpr float MOUTH_PUCKER = 0.15f;   // pucker range 0.02-0.27
-static constexpr float JAW_A        = 0.18f;   // wide
-static constexpr float JAW_OPEN     = 0.12f;   // normal expression
-static constexpr float JAW_HALF     = 0.08f;   // above resting range (0.035-0.066)
+static constexpr float JAW_A        = 0.22f;   // wide opening
+static constexpr float JAW_OPEN     = 0.15f;   // normal expression
+static constexpr float JAW_HALF     = 0.10f;   // above lip-movement noise (0.066-0.097)
 static constexpr float MOUTH_SMILE  = 0.1f;
 
 static constexpr float CHEEK_PUFF   = 0.40f;
 static constexpr float FACE_SMILE   = 0.30f;
-static constexpr float FACE_JAW_OPEN = 0.15f;   // face less sensitive than mouth (0.12)
-static constexpr float FACE_JAW_HALF = 0.10f;   // face less sensitive than mouth (0.08)
+static constexpr float FACE_JAW_OPEN = 0.18f;
+static constexpr float FACE_JAW_HALF = 0.12f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
