@@ -64,7 +64,7 @@ static constexpr float BROW_SAD       = 0.20f;
 static constexpr float MOUTH_FUNNEL = 0.20f;
 static constexpr float MOUTH_PUCKER = 0.25f;
 static constexpr float JAW_HALF     = 0.15f;
-static constexpr float JAW_OPEN     = 0.30f;
+static constexpr float JAW_OPEN     = 0.20f;
 static constexpr float JAW_A        = 0.45f;
 static constexpr float MOUTH_SMILE  = 0.15f;
 
@@ -157,11 +157,13 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     if (jaw > lookup_threshold(t, "a", "jawOpen", JAW_A))
         return HASH_A;
 
-    // 2. High lip manipulation (Pucker/Funnel vs Smile/Stretch)
-    if (mPucker > lookup_threshold(t, "u", "pucker", MOUTH_PUCKER))
+    // 2. High lip manipulation (Pucker/Funnel)
+    // U requires near-closed jaw — it's a closed-mouth shape.
+    // Without jaw guard, slight pucker during speech blocks Open.
+    if (mPucker > lookup_threshold(t, "u", "pucker", MOUTH_PUCKER) && jaw < 0.15f)
         return HASH_U;
 
-    if (mFunnel > lookup_threshold(t, "o", "funnel", MOUTH_FUNNEL) && jaw > 0.05f)
+    if (mFunnel > lookup_threshold(t, "o", "funnel", MOUTH_FUNNEL) && jaw > 0.05f && jaw < 0.25f)
         return HASH_O;
 
     // 3. Horizontal constraints (Smile vs I vs E)
@@ -169,7 +171,7 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         // I: stretched-closed smile (Japanese 'i') — very specific shape
         if (mStretch > 0.20f && jaw < 0.15f && mFunnel < 0.10f) return HASH_I;
         // Smile: closed-mouth only — open-mouth grin falls through to Open
-        if (jaw < 0.20f) return HASH_SMILE;
+        if (jaw < 0.10f) return HASH_SMILE;
     }
 
     if (mStretch > lookup_threshold(t, "e", "stretchSum", 0.25f) && jaw > 0.10f)
