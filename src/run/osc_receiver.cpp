@@ -162,38 +162,25 @@ static void parse_osc_frame(char* buf, ssize_t len) {
 static void parse_vts_frame(const char* buf, ssize_t len) {
     auto j = json::parse(buf, buf + len, nullptr, false);
     if (j.is_discarded()) return;
+    if (!j.contains("BlendShapes") || !j["BlendShapes"].is_array()) return;
 
-    // Debug: dump first frame raw JSON to stderr so we can see the exact field names
     if (g_vts_first_frame) {
-        std::string raw(buf, static_cast<size_t>(len));
-        if (raw.size() > 500) raw = raw.substr(0, 500) + "...";
-        LOG_INFO("VTS: first frame raw (first 500 chars): %s", raw.c_str());
+        LOG_INFO("VTS: first tracking frame received — connection OK");
         g_vts_first_frame = false;
     }
 
-    // Try multiple possible field name casings
-    const auto* blendshapes = (j.contains("BlendShapes") && j["BlendShapes"].is_array()) ? &j["BlendShapes"]
-                            : (j.contains("blendShapes") && j["blendShapes"].is_array()) ? &j["blendShapes"]
-                            : (j.contains("blendshapes") && j["blendshapes"].is_array()) ? &j["blendshapes"]
-                            : (j.contains("Blendshapes") && j["Blendshapes"].is_array()) ? &j["Blendshapes"]
-                            : nullptr;
-    if (!blendshapes) {
-        // Still no match — dump keys for debugging
-        if (g_vts_first_frame) {
-            std::string keys;
-            for (auto& [k, v] : j.items()) {
-                if (!keys.empty()) keys += ", ";
-                keys += k;
-            }
-            LOG_INFO("VTS: no BlendShapes field found. Available keys: [%s]", keys.c_str());
-        }
-        return;
-    }
+    // BlendShapes is an array of { "k": "EyeBlinkRight", "v": 0.053 } objects.
+    // Keys are ARKit blend shape names (same as our ARKIT_NAMES array).
+    // Values are 0.0–1.0 floats.
+    for (const auto& item : j["BlendShapes"]) {
+        if (!item.contains("k") || !item.contains("v")) continue;
+        if (!item["v"].is_number()) continue;
 
-    size_t count = std::min(blendshapes->size(), static_cast<size_t>(52));
-    for (size_t i = 0; i < count; ++i) {
-        if ((*blendshapes)[i].is_number()) {
-            g_raw_blendshapes[i] = (*blendshapes)[i].get<float>();
+        const std::string& key = item["k"].get_ref<const std::string&>();
+        uint32_t h = fnv1a_32(key.data(), key.size());
+        auto* entry = bsearch_local(h);
+        if (entry) {
+            g_raw_blendshapes[entry->index] = item["v"].get<float>();
         }
     }
 }
