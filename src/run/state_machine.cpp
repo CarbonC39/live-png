@@ -51,8 +51,8 @@ static constexpr float MOUTH_PUCKER  = 0.3f;
 static constexpr float MOUTH_STRETCH = 0.25f;
 static constexpr float MOUTH_E_SMILE = 0.4f;
 static constexpr float MOUTH_E_JAW   = 0.25f;
-static constexpr float JAW_A         = 0.45f;   // widest
-static constexpr float JAW_OPEN      = 0.25f;   // medium
+static constexpr float JAW_A         = 0.55f;   // widest (rare — extreme wide only)
+static constexpr float JAW_OPEN      = 0.18f;   // broad middle range
 static constexpr float JAW_HALF      = 0.1f;    // slight
 static constexpr float MOUTH_SMILE   = 0.5f;
 static constexpr float MOUTH_SMILE_JAW_MAX = 0.08f;  // nearly shut
@@ -194,8 +194,8 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     float open_thresh = lookup_threshold(t, "open", "jawOpen", JAW_OPEN);
     float half_thresh = lookup_threshold(t, "half", "jawOpen", JAW_HALF);
 
-    // a = widest: jaw above threshold AND no prominent funnel/pucker shape
-    if (jaw > a_thresh && mouthFunnel < MOUTH_FUNNEL && mouthPucker < MOUTH_PUCKER)
+    // a = widest opening, purely by jawOpen
+    if (jaw > a_thresh)
         return HASH_a;
     if (jaw > open_thresh)
         return HASH_open;
