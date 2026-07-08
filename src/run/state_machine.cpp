@@ -48,9 +48,11 @@ static constexpr float MOUTH_FUNNEL  = 0.3f;
 static constexpr float MOUTH_PUCKER  = 0.3f;
 static constexpr float MOUTH_STRETCH = 0.25f;
 static constexpr float MOUTH_E_SMILE = 0.4f;
+static constexpr float MOUTH_E_JAW   = 0.25f;  // "e" needs real jaw opening
 static constexpr float JAW_OPEN      = 0.35f;
 static constexpr float JAW_HALF      = 0.1f;
 static constexpr float MOUTH_SMILE   = 0.4f;
+static constexpr float MOUTH_SMILE_JAW_MAX = 0.15f;
 static constexpr float MOUTH_SAD     = 0.35f;
 
 // ── Face ──
@@ -86,8 +88,8 @@ static void init_state_hashes() {
 
 // ── Eyes ──
 // Priority: closed → half → surprised → smile → down → normal
-// "Smile" eyes = anime happy-squint. No mouth smile requirement since
-// the squint happens with ANY smile expression.
+// "Smile" eyes = anime happy-squint (eyes partially closed while genuinely smiling).
+// Requires mouth involvement to distinguish from blink-induced squint.
 uint32_t evaluate_eyes_l(const float b[], const std::unordered_map<std::string, ParamThresholds>& t) {
     init_state_hashes();
     if (b[IDX_eyeBlinkLeft] > lookup_threshold(t, "closed", "eyeBlinkLeft", EYE_CLOSED))
@@ -96,8 +98,10 @@ uint32_t evaluate_eyes_l(const float b[], const std::unordered_map<std::string, 
         return HASH_half;
     if (b[IDX_eyeWideLeft] > lookup_threshold(t, "surprised", "eyeWideLeft", EYE_SURPRISED))
         return HASH_surprised;
+    float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     if (b[IDX_eyeSquintLeft] > lookup_threshold(t, "smile", "eyeSquintLeft", EYE_SMILE)
-        && b[IDX_eyeBlinkLeft] < lookup_threshold(t, "smile", "eyeBlinkLeft", EYE_SMILE_BLINK_MAX))
+        && b[IDX_eyeBlinkLeft] < lookup_threshold(t, "smile", "eyeBlinkLeft", EYE_SMILE_BLINK_MAX)
+        && mouthSmile > lookup_threshold(t, "smile", "mouthSmileSum", 0.3f))
         return HASH_smile;
     if (b[IDX_eyeLookDownLeft] > lookup_threshold(t, "down", "eyeLookDownLeft", EYE_DOWN))
         return HASH_down;
@@ -112,8 +116,10 @@ uint32_t evaluate_eyes_r(const float b[], const std::unordered_map<std::string, 
         return HASH_half;
     if (b[IDX_eyeWideRight] > lookup_threshold(t, "surprised", "eyeWideRight", EYE_SURPRISED))
         return HASH_surprised;
+    float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     if (b[IDX_eyeSquintRight] > lookup_threshold(t, "smile", "eyeSquintRight", EYE_SMILE)
-        && b[IDX_eyeBlinkRight] < lookup_threshold(t, "smile", "eyeBlinkRight", EYE_SMILE_BLINK_MAX))
+        && b[IDX_eyeBlinkRight] < lookup_threshold(t, "smile", "eyeBlinkRight", EYE_SMILE_BLINK_MAX)
+        && mouthSmile > lookup_threshold(t, "smile", "mouthSmileSum", 0.3f))
         return HASH_smile;
     if (b[IDX_eyeLookDownRight] > lookup_threshold(t, "down", "eyeLookDownRight", EYE_DOWN))
         return HASH_down;
@@ -173,7 +179,7 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     if (mouthFrownSum > lookup_threshold(t, "sad", "mouthFrownSum", MOUTH_SAD))
         return HASH_sad;
     if (mouthSmileSum > lookup_threshold(t, "smile", "mouthSmileSum", MOUTH_SMILE)
-        && jaw < lookup_threshold(t, "smile", "jawOpen", 0.15f))
+        && jaw < lookup_threshold(t, "smile", "jawOpen", MOUTH_SMILE_JAW_MAX))
         return HASH_smile;
 
     // Layer 2.5: Vowels with shape + jaw
@@ -187,8 +193,9 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && b[IDX_mouthStretchRight] > lookup_threshold(t, "i", "mouthStretchRight", MOUTH_STRETCH)
         && jaw < lookup_threshold(t, "i", "jawOpen", 0.2f))
         return HASH_i;
+    // "e" needs real jaw opening (> 0.25) to not intercept closed-mouth smiles
     if (mouthSmileSum > lookup_threshold(t, "e", "mouthSmileSum", MOUTH_E_SMILE)
-        && jaw > lookup_threshold(t, "e", "jawOpen", 0.1f))
+        && jaw > lookup_threshold(t, "e", "jawOpen", MOUTH_E_JAW))
         return HASH_e;
 
     // Layer 3: Open-mouth fallbacks (generic size-based)
@@ -210,8 +217,11 @@ uint32_t evaluate_face(const float b[], const std::unordered_map<std::string, Pa
         return HASH_open;
     if (b[IDX_jawOpen] > lookup_threshold(t, "half", "jawOpen", JAW_HALF))
         return HASH_half;
-    bool eyes_open = b[IDX_eyeBlinkLeft] < 0.2f && b[IDX_eyeBlinkRight] < 0.2f;
-    if (eyes_open
+    // Face smile only when eyes are fully normal — not blinking AND not squinting.
+    // This prevents face smile from showing during eye-smile (happy squint) or eye-closed.
+    bool eyes_normal = b[IDX_eyeBlinkLeft] < 0.15f && b[IDX_eyeBlinkRight] < 0.15f
+                    && b[IDX_eyeSquintLeft] < 0.3f && b[IDX_eyeSquintRight] < 0.3f;
+    if (eyes_normal
         && (b[IDX_cheekSquintLeft] > lookup_threshold(t, "smile", "cheekSquintLeft", FACE_SMILE)
             || b[IDX_mouthSmileLeft] > lookup_threshold(t, "smile", "mouthSmileLeft", FACE_SMILE)
             || b[IDX_cheekSquintRight] > lookup_threshold(t, "smile", "cheekSquintRight", FACE_SMILE)
