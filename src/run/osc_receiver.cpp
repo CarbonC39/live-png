@@ -60,14 +60,43 @@ static const char* ARKIT_NAMES[52] = {
 };
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Helpers — dual-stack IPv4/IPv6
 // ---------------------------------------------------------------------------
-static sockaddr_in make_addr(const std::string& ip, int port) {
-    sockaddr_in addr = {};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(static_cast<uint16_t>(port));
-    inet_pton(AF_INET, ip.c_str(), &addr.sin_addr);
-    return addr;
+struct SockAddr {
+    sockaddr_storage ss;  // large enough for both v4 and v6
+    socklen_t len;
+};
+// Returns initialized SockAddr for given IP:port, or empty if address invalid
+static SockAddr make_addr(const std::string& ip, int port) {
+    SockAddr result;
+    memset(&result.ss, 0, sizeof(result.ss));
+    uint16_t nport = htons(static_cast<uint16_t>(port));
+
+    if (inet_pton(AF_INET, ip.c_str(),
+                  &((sockaddr_in*)&result.ss)->sin_addr) == 1) {
+        auto* v4 = (sockaddr_in*)&result.ss;
+        v4->sin_family = AF_INET;
+        v4->sin_port = nport;
+        result.len = sizeof(sockaddr_in);
+    } else if (inet_pton(AF_INET6, ip.c_str(),
+                         &((sockaddr_in6*)&result.ss)->sin6_addr) == 1) {
+        auto* v6 = (sockaddr_in6*)&result.ss;
+        v6->sin6_family = AF_INET6;
+        v6->sin6_port = nport;
+        result.len = sizeof(sockaddr_in6);
+    } else {
+        result.len = 0;
+    }
+    return result;
+}
+// Detect address family from IP string
+static int detect_family(const std::string& ip) {
+    sockaddr_storage ss;
+    if (inet_pton(AF_INET, ip.c_str(), &((sockaddr_in*)&ss)->sin_addr) == 1)
+        return AF_INET;
+    if (inet_pton(AF_INET6, ip.c_str(), &((sockaddr_in6*)&ss)->sin6_addr) == 1)
+        return AF_INET6;
+    return AF_UNSPEC;
 }
 
 static const BlendHashEntry* bsearch_local(uint32_t hash) {
@@ -78,7 +107,13 @@ static const BlendHashEntry* bsearch_local(uint32_t hash) {
 // Tracking init — VTS or standard OSC
 // ---------------------------------------------------------------------------
 int init_tracking(int port, const std::string& vts_ip) {
-    g_sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+    int family = vts_ip.empty() ? AF_INET : detect_family(vts_ip);
+    if (family == AF_UNSPEC) {
+        LOG_ERROR("Invalid IP address: %s", vts_ip.c_str());
+        return -1;
+    }
+
+    g_sockfd = socket(family, SOCK_DGRAM, 0);
     if (g_sockfd < 0) {
         LOG_ERROR("Failed to create UDP socket: %s", std::strerror(errno));
         return -1;
@@ -90,12 +125,21 @@ int init_tracking(int port, const std::string& vts_ip) {
     int reuse = 1;
     setsockopt(g_sockfd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
 
-    sockaddr_in addr = {};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = INADDR_ANY;
-    addr.sin_port = htons(static_cast<uint16_t>(port));
+    // Bind to ANY with the detected family
+    sockaddr_storage bind_addr = {};
+    if (family == AF_INET6) {
+        auto* v6 = (sockaddr_in6*)&bind_addr;
+        v6->sin6_family = AF_INET6;
+        v6->sin6_port = htons(static_cast<uint16_t>(port));
+        v6->sin6_addr = in6addr_any;
+    } else {
+        auto* v4 = (sockaddr_in*)&bind_addr;
+        v4->sin_family = AF_INET;
+        v4->sin_addr.s_addr = INADDR_ANY;
+        v4->sin_port = htons(static_cast<uint16_t>(port));
+    }
 
-    if (bind(g_sockfd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
+    if (bind(g_sockfd, (sockaddr*)&bind_addr, sizeof(bind_addr)) < 0) {
         LOG_ERROR("Failed to bind UDP port %d: %s", port, std::strerror(errno));
         close(g_sockfd);
         return -1;
@@ -124,9 +168,13 @@ void trigger_vts_handshake(uint64_t current_ms) {
     req["ports"] = {g_vts_data_port};
 
     std::string payload = req.dump();
-    sockaddr_in target = make_addr(g_vts_iphone_ip, 21412);
+    SockAddr target = make_addr(g_vts_iphone_ip, 21412);
+    if (target.len == 0) {
+        LOG_ERROR("VTS: invalid iPhone IP: %s", g_vts_iphone_ip.c_str());
+        return;
+    }
     sendto(g_sockfd, payload.data(), payload.size(), 0,
-           reinterpret_cast<sockaddr*>(&target), sizeof(target));
+           (sockaddr*)&target.ss, target.len);
     g_last_handshake_ms = current_ms;
 
     if (g_vts_first_frame) {

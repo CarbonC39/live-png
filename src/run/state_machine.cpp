@@ -64,11 +64,11 @@ static constexpr float BROW_SURPRISED = 0.20f;
 static constexpr float BROW_SAD       = 0.20f;
 
 static constexpr float MOUTH_FUNNEL = 0.20f;
-static constexpr float MOUTH_PUCKER = 0.25f;
+static constexpr float MOUTH_PUCKER = 0.20f;
 static constexpr float JAW_HALF     = 0.15f;
 static constexpr float JAW_OPEN     = 0.20f;
-static constexpr float JAW_A        = 0.45f;
-static constexpr float MOUTH_SMILE  = 0.15f;
+static constexpr float JAW_A        = 0.40f;
+static constexpr float MOUTH_SMILE  = 0.20f;
 
 // ── Eyes ──
 uint32_t evaluate_eyes_l(const float b[], const std::unordered_map<std::string, ParamThresholds>& t) {
@@ -162,24 +162,24 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     // 1. Asymmetric overrides (LR) — strongest expression
     float smileMax = std::max(smileL, smileR);
     float smileMin = std::min(smileL, smileR);
-    if ((smileMax - smileMin) > 0.15f && smileMax > 0.20f && jaw < 0.25f)
+    if ((smileMax - smileMin) > 0.05f && smileMax > 0.15f && jaw < 0.25f)
         return (smileL > smileR) ? HASH_SMIRK_L : HASH_SMIRK_R;
-    if ((frownL > 0.08f || frownR > 0.08f) && jaw < 0.25f)
+    if (((frownL > 0.1f && frownR < 0.1f) || (frownR > 0.1f && frownL < 0.1f)) && jaw < 0.25f)
         return (frownL > frownR) ? HASH_CURL_L : HASH_CURL_R;
 
     // 2. Z-axis — deep lip shapes (pucker/funnel)
     if (mPucker > lookup_threshold(t, "u", "pucker", MOUTH_PUCKER) && jaw < 0.15f)
         return HASH_U;
+    if (mStretch > 0.20f && mouthSmileSum < 0.20f) {
+        if (jaw < 0.15f) return HASH_I;
+        if (jaw >= 0.10f && jaw < 0.22f) return HASH_E;
+    }
+
     if (mFunnel > lookup_threshold(t, "o", "funnel", MOUTH_FUNNEL) && jaw > 0.05f && jaw < 0.25f)
         return HASH_O;
 
-    // 3. X-axis — horizontal stretch (smile, I, E)
     if (mouthSmileSum > lookup_threshold(t, "smile", "smileSum", MOUTH_SMILE)) {
         if (jaw < 0.15f) return HASH_SMILE;
-    }
-    if (mStretch > 0.25f && mouthSmileSum < 0.20f) {
-        if (jaw < 0.10f) return HASH_I;
-        if (jaw >= 0.10f && jaw < 0.22f) return HASH_E;
     }
 
     // 4. Y-axis — pure jaw openness
