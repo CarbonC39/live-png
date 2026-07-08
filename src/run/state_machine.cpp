@@ -37,13 +37,13 @@ static constexpr float SMIRK_SMILE_MIN = 0.05f;
 static constexpr float SMIRK_DIMPLE    = 0.2f;
 static constexpr float CURL_ROLL    = 0.05f;
 static constexpr float CURL_SHRUG   = 0.05f;
-static constexpr float CURL_PUCKER  = 0.15f;
+static constexpr float CURL_PUCKER  = 0.10f;
 static constexpr float CURL_FROWN   = 0.1f;
-static constexpr float MOUTH_FUNNEL = 0.15f;
-static constexpr float MOUTH_PUCKER = 0.15f;
-static constexpr float JAW_A        = 0.15f;
-static constexpr float JAW_OPEN     = 0.06f;
-static constexpr float JAW_HALF     = 0.02f;
+static constexpr float MOUTH_FUNNEL = 0.10f;
+static constexpr float MOUTH_PUCKER = 0.10f;
+static constexpr float JAW_A        = 0.12f;
+static constexpr float JAW_OPEN     = 0.03f;
+static constexpr float JAW_HALF     = 0.005f;
 static constexpr float MOUTH_SMILE  = 0.1f;
 
 static constexpr float CHEEK_PUFF = 0.15f;
@@ -156,8 +156,6 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     float mouthSmileSum  = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     float dimpleMax      = std::max(b[IDX_mouthDimpleLeft], b[IDX_mouthDimpleRight]);
     float frownMax       = std::max(b[IDX_mouthFrownLeft], b[IDX_mouthFrownRight]);
-    float mouthStretchSum = b[IDX_mouthStretchLeft] + b[IDX_mouthStretchRight];
-    float funnelSum      = b[IDX_mouthFunnel] + b[IDX_mouthPucker];
     float jaw = b[IDX_jawOpen];
 
     // Layer 1: Overrides (asymmetric / shape-specific)
@@ -188,12 +186,7 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     // Layer 4: Pure-size fallbacks
     if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
         return HASH_open;
-    // Half: jaw slightly open OR any lip motion (catches speech activity)
-    // Without this, speech with minimal jaw drop (< 0.02) never triggers
-    // an open state and falls through to closed-mouth emotions.
-    if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF)
-        || funnelSum > 0.15f
-        || mouthStretchSum > 0.2f)
+    if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF))
         return HASH_half;
 
     // Layer 5: Closed-mouth emotions
