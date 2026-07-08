@@ -22,8 +22,10 @@ static constexpr uint32_t HASH_DOWN      = fnv1a_32_ct("down");
 static constexpr uint32_t HASH_NORMAL    = fnv1a_32_ct("normal");
 static constexpr uint32_t HASH_ANGRY     = fnv1a_32_ct("angry");
 static constexpr uint32_t HASH_SAD       = fnv1a_32_ct("sad");
-static constexpr uint32_t HASH_SMIRK     = fnv1a_32_ct("smirk");
-static constexpr uint32_t HASH_CURL      = fnv1a_32_ct("curl");
+static constexpr uint32_t HASH_SMIRK_L   = fnv1a_32_ct("smirk_l");
+static constexpr uint32_t HASH_SMIRK_R   = fnv1a_32_ct("smirk_r");
+static constexpr uint32_t HASH_CURL_L    = fnv1a_32_ct("curl_l");
+static constexpr uint32_t HASH_CURL_R    = fnv1a_32_ct("curl_r");
 static constexpr uint32_t HASH_O         = fnv1a_32_ct("o");
 static constexpr uint32_t HASH_U         = fnv1a_32_ct("u");
 static constexpr uint32_t HASH_I         = fnv1a_32_ct("i");
@@ -65,7 +67,7 @@ static constexpr float MOUTH_FUNNEL = 0.20f;
 static constexpr float MOUTH_PUCKER = 0.25f;
 static constexpr float JAW_HALF     = 0.15f;
 static constexpr float JAW_OPEN     = 0.20f;
-static constexpr float JAW_A        = 0.55f;
+static constexpr float JAW_A        = 0.45f;
 static constexpr float MOUTH_SMILE  = 0.15f;
 
 // ── Eyes ──
@@ -144,57 +146,53 @@ uint32_t evaluate_brows_r(const float b[], const std::unordered_map<std::string,
 }
 
 // ── Mouth ──
+// Priority: Smirk/Curl (asym LR) → U/O (Z-axis) → Smile/I/E (X-axis)
+//           → A/OPEN/HALF (Y-axis) → Sad → Closed
 uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, ParamThresholds>& t) {
     float mouthSmileSum  = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     float mFunnel        = b[IDX_mouthFunnel];
     float mPucker        = b[IDX_mouthPucker];
     float mStretch       = b[IDX_mouthStretchLeft] + b[IDX_mouthStretchRight];
     float jaw            = b[IDX_jawOpen];
-    float dimpleMax      = std::max(b[IDX_mouthDimpleLeft], b[IDX_mouthDimpleRight]);
-    float frownMax       = std::max(b[IDX_mouthFrownLeft], b[IDX_mouthFrownRight]);
+    float smileL         = b[IDX_mouthSmileLeft];
+    float smileR         = b[IDX_mouthSmileRight];
+    float frownL         = b[IDX_mouthFrownLeft];
+    float frownR         = b[IDX_mouthFrownRight];
 
-    // 1. Extreme wide (must be before Open — highest jaw threshold)
-    if (jaw > lookup_threshold(t, "a", "jawOpen", JAW_A))
-        return HASH_A;
+    // 1. Asymmetric overrides (LR) — strongest expression
+    float smileMax = std::max(smileL, smileR);
+    float smileMin = std::min(smileL, smileR);
+    if ((smileMax - smileMin) > 0.15f && smileMax > 0.20f && jaw < 0.25f)
+        return (smileL > smileR) ? HASH_SMIRK_L : HASH_SMIRK_R;
+    if ((frownL > 0.08f || frownR > 0.08f) && jaw < 0.25f)
+        return (frownL > frownR) ? HASH_CURL_L : HASH_CURL_R;
 
-    // 2. High lip manipulation (Pucker/Funnel)
-    // U requires near-closed jaw — it's a closed-mouth shape.
-    // Without jaw guard, slight pucker during speech blocks Open.
+    // 2. Z-axis — deep lip shapes (pucker/funnel)
     if (mPucker > lookup_threshold(t, "u", "pucker", MOUTH_PUCKER) && jaw < 0.15f)
         return HASH_U;
-
     if (mFunnel > lookup_threshold(t, "o", "funnel", MOUTH_FUNNEL) && jaw > 0.05f && jaw < 0.25f)
         return HASH_O;
 
-    // 3. Horizontal constraints (Smile vs I vs E)
+    // 3. X-axis — horizontal stretch (smile, I, E)
     if (mouthSmileSum > lookup_threshold(t, "smile", "smileSum", MOUTH_SMILE)) {
-        // I: stretched-closed smile (Japanese 'i') — very specific shape
-        if (mStretch > 0.20f && jaw < 0.15f && mFunnel < 0.10f) return HASH_I;
-        // Smile: closed-mouth only — open-mouth grin falls through to Open
-        if (jaw < 0.10f) return HASH_SMILE;
+        if (jaw < 0.15f) return HASH_SMILE;
+    }
+    if (mStretch > 0.25f && mouthSmileSum < 0.20f) {
+        if (jaw < 0.10f) return HASH_I;
+        if (jaw >= 0.10f && jaw < 0.22f) return HASH_E;
     }
 
-    // E has upper jaw bound — wide-open mouths should fall through to Open
-    if (mStretch > lookup_threshold(t, "e", "stretchSum", 0.25f) && jaw > 0.10f && jaw < 0.25f)
-        return HASH_E;
-
-    // 4. Asymmetrical overrides (smirk/curl) — check before jaw gate,
-    //    since these expressions naturally involve some jaw opening.
-    float smileMax = std::max(b[IDX_mouthSmileLeft], b[IDX_mouthSmileRight]);
-    float smileMin = std::min(b[IDX_mouthSmileLeft], b[IDX_mouthSmileRight]);
-    if ((smileMax - smileMin) > 0.15f && smileMax > 0.20f && jaw < 0.25f)
-        return HASH_SMIRK;
-    if (frownMax > 0.08f && jaw < 0.25f)
-        return HASH_CURL;
-
-    // 5. Fallbacks
+    // 4. Y-axis — pure jaw openness
+    if (jaw > lookup_threshold(t, "a", "jawOpen", JAW_A))
+        return HASH_A;
     if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
         return HASH_OPEN;
     if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF) || mStretch > 0.20f)
         return HASH_HALF;
+
+    // 5. Sad / Closed
     if (b[IDX_browInnerUp] > lookup_threshold(t, "sad", "browInnerUp", BROW_SAD))
         return HASH_SAD;
-
     return HASH_CLOSED;
 }
 
