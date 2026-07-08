@@ -73,4 +73,5 @@ struct InitArgs {
 struct RunArgs {
     std::string asset_dir;
     int port = 9000;
+    std::string vts_ip;   // empty = OSC mode, non-empty = VTS mode
 };

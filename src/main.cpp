@@ -17,7 +17,7 @@ static void print_help() {
         "live-png — lightweight VTuber rendering tool\n\n"
         "USAGE:\n"
         "  live-png init <input.psd> [-o <output_dir>] [--scale <factor>]\n"
-        "  live-png run  <asset_dir> [-p <port>]\n"
+        "  live-png run  [<asset_dir>] [-p <port>] [--vts-ip <iphone_ip>]\n"
         "  live-png --version\n"
         "  live-png --help\n\n"
         "SUBCOMMANDS:\n"
@@ -136,6 +136,8 @@ int main(int argc, char* argv[]) {
             std::string arg = argv[i];
             if (arg == "-p" && i + 1 < argc) {
                 args.port = std::atoi(argv[++i]);
+            } else if (arg == "--vts-ip" && i + 1 < argc) {
+                args.vts_ip = argv[++i];
             } else {
                 LOG_ERROR("Unknown option: %s", arg.c_str());
                 return 1;

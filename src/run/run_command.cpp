@@ -104,7 +104,7 @@ int run_run(const RunArgs& args) {
 
     // 6. Init OSC socket BEFORE renderer. If port is occupied, fail fast
     //    without leaking SDL textures/renderer/window.
-    int sockfd = init_osc_socket(args.port);
+    int sockfd = init_tracking(args.port, args.vts_ip);
     if (sockfd < 0) return 1;
 
     // 7. Init renderer + load textures
@@ -125,7 +125,7 @@ int run_run(const RunArgs& args) {
     while (running) {
         uint64_t now_ms = SDL_GetTicks();
 
-        drain_udp(sockfd);
+        drain_udp(sockfd, now_ms);
 
         // Force symmetry — must apply to g_raw_blendshapes BEFORE EMA.
         // If applied to g_blendshapes after EMA, the filter's history and
