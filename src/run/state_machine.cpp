@@ -158,18 +158,18 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     float frownMax       = std::max(b[IDX_mouthFrownLeft], b[IDX_mouthFrownRight]);
     float jaw = b[IDX_jawOpen];
 
-    // Layer 1: Overrides (asymmetric / shape-specific)
-    // Smirk: one-side smile with large asymmetry, or dimple engagement
-    if ((mouthSmileMax > lookup_threshold(t, "smirk", "smileMax", SMIRK_SMILE_MAX)
-         && mouthSmileMin < lookup_threshold(t, "smirk", "smileMin", SMIRK_SMILE_MIN))
-        || dimpleMax > lookup_threshold(t, "smirk", "dimple", SMIRK_DIMPLE))
-        return HASH_smirk;
-    // Curl: roll/shrug, or pucker + frown (common real expression)
-    if (b[IDX_mouthRollLower] > lookup_threshold(t, "curl", "roll", CURL_ROLL)
-        || b[IDX_mouthShrugLower] > lookup_threshold(t, "curl", "shrug", CURL_SHRUG)
-        || (b[IDX_mouthPucker] > lookup_threshold(t, "curl", "pucker", CURL_PUCKER)
-            && frownMax > lookup_threshold(t, "curl", "frown", CURL_FROWN)))
-        return HASH_curl;
+    // Layer 1: Overrides — closed-mouth-only expressions.
+    // If jaw is open, speech/expression is not a deliberate smirk/curl.
+    bool jaw_closed = jaw < 0.03f;
+    if (jaw_closed) {
+        if (dimpleMax > lookup_threshold(t, "smirk", "dimple", SMIRK_DIMPLE))
+            return HASH_smirk;
+        if (b[IDX_mouthRollLower] > lookup_threshold(t, "curl", "roll", CURL_ROLL)
+            || b[IDX_mouthShrugLower] > lookup_threshold(t, "curl", "shrug", CURL_SHRUG)
+            || (b[IDX_mouthPucker] > lookup_threshold(t, "curl", "pucker", CURL_PUCKER)
+                && frownMax > lookup_threshold(t, "curl", "frown", CURL_FROWN)))
+            return HASH_curl;
+    }
 
     // Layer 2: A — widest opening (pure jaw)
     if (jaw > lookup_threshold(t, "a", "jawOpen", JAW_A))
