@@ -61,7 +61,7 @@ int main(int argc, char* argv[]) {
             } else if (arg == "--scale" && i + 1 < argc) {
                 args.scale = std::atof(argv[++i]);
                 if (args.scale <= 0.0f || args.scale > 4.0f) {
-                    LOG_ERROR("Scale must be between 0.1 and 4.0");
+                    LOG_ERROR("Scale must be between 0.0 and 4.0");
                     return 1;
                 }
             } else {
