@@ -150,26 +150,40 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
                 se_r.cropped = scale_layer(split.right, scale);
                 out_entries.push_back(std::move(se_r));
             }
-            // Mirror derivation for smirk/curl without _l/_r
+            // Mirror derivation for smirk/curl without _l/_r.
+            // Only one PNG is exported — both _r (mirror:false) and _l
+            // (mirror:true, symmetric offset) reference the same texture.
             else if ((state == "smirk" || state == "curl") && side.empty()) {
-                // Default as _r
+                if (cfg.groups[group].type.empty()) {
+                    cfg.groups[group].type = "dynamic";
+                }
                 CropResult cropped_scaled = scale_layer(cropped, scale);
+                std::string tex_name = group + "_" + state + ".png";
 
-                StateEntry se_r;
-                se_r.group = group; se_r.state = state; se_r.side = "r";
-                se_r.cropped = cropped_scaled;  // copy for _r
-                // Mirror offset for _l
-                int old_x = cropped_scaled.offset_x;
-                int w = cropped_scaled.w;
-                int mirror_x = derive_mirror_offset_x(cfg.canvas.center_x, old_x, w);
+                // Export single PNG
+                std::string filepath = output_dir + "/" + tex_name;
+                export_png(filepath, cropped_scaled.rgba.data(), cropped_scaled.w, cropped_scaled.h);
 
-                StateEntry se_l;
-                se_l.group = group; se_l.state = state; se_l.side = "l";
-                se_l.cropped = std::move(cropped_scaled);  // move RGBA into _l
-                se_l.cropped.offset_x = mirror_x;
+                // _r: default side, no mirror
+                StateConfig sc_r;
+                sc_r.texture = tex_name;
+                sc_r.x = cropped_scaled.offset_x;
+                sc_r.y = cropped_scaled.offset_y;
+                sc_r.w = cropped_scaled.w;
+                sc_r.h = cropped_scaled.h;
+                sc_r.mirror = false;
+                cfg.groups[group].states[state + "_r"] = std::move(sc_r);
 
-                out_entries.push_back(std::move(se_r));
-                out_entries.push_back(std::move(se_l));
+                // _l: mirrored side, same texture, symmetric offset
+                StateConfig sc_l;
+                sc_l.texture = tex_name;
+                sc_l.x = derive_mirror_offset_x(cfg.canvas.center_x,
+                    cropped_scaled.offset_x, cropped_scaled.w);
+                sc_l.y = cropped_scaled.offset_y;
+                sc_l.w = cropped_scaled.w;
+                sc_l.h = cropped_scaled.h;
+                sc_l.mirror = true;
+                cfg.groups[group].states[state + "_l"] = std::move(sc_l);
             } else {
                 StateEntry se;
                 se.group = group; se.state = state; se.side = side;
