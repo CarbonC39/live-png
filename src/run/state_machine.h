@@ -2,6 +2,9 @@
 #include <cstdint>
 #include <cstddef>
 #include <vector>
+#include <unordered_map>
+#include <string>
+#include "common/config_types.h"
 
 struct DebounceState {
     uint32_t current_hash = 0;
@@ -11,13 +14,20 @@ struct DebounceState {
 
 void init_debounce_states(std::vector<DebounceState>& states, size_t count);
 
+// Threshold lookup: checks MappingOverride thresholds first, falls back to default_val
+float lookup_threshold(
+    const std::unordered_map<std::string, ParamThresholds>& thresholds,
+    const char* state_name,
+    const char* param_name,
+    float default_val);
+
 // Evaluators return fnv1a_32 hash of the state name
-uint32_t evaluate_eyes_l(const float blendshapes[]);
-uint32_t evaluate_eyes_r(const float blendshapes[]);
-uint32_t evaluate_brows_l(const float blendshapes[]);
-uint32_t evaluate_brows_r(const float blendshapes[]);
-uint32_t evaluate_mouth(const float blendshapes[]);
-uint32_t evaluate_face(const float blendshapes[]);
+uint32_t evaluate_eyes_l(const float blendshapes[], const std::unordered_map<std::string, ParamThresholds>& thresholds);
+uint32_t evaluate_eyes_r(const float blendshapes[], const std::unordered_map<std::string, ParamThresholds>& thresholds);
+uint32_t evaluate_brows_l(const float blendshapes[], const std::unordered_map<std::string, ParamThresholds>& thresholds);
+uint32_t evaluate_brows_r(const float blendshapes[], const std::unordered_map<std::string, ParamThresholds>& thresholds);
+uint32_t evaluate_mouth(const float blendshapes[], const std::unordered_map<std::string, ParamThresholds>& thresholds);
+uint32_t evaluate_face(const float blendshapes[], const std::unordered_map<std::string, ParamThresholds>& thresholds);
 
 // ARKit blend array indices (matching ARKIT_NAMES order)
 enum BlendIdx : uint8_t {

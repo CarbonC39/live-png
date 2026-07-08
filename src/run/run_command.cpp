@@ -173,12 +173,12 @@ int run_run(const RunArgs& args) {
             uint32_t gid = render_items[i].group_id_hash;
             // Match group by hash -- dispatch to correct evaluator
             switch (gid) {
-                case fnv1a_32("eyes_l", 6):  target = evaluate_eyes_l(g_blendshapes);  break;
-                case fnv1a_32("eyes_r", 6):  target = evaluate_eyes_r(g_blendshapes);  break;
-                case fnv1a_32("brows_l", 7): target = evaluate_brows_l(g_blendshapes); break;
-                case fnv1a_32("brows_r", 7): target = evaluate_brows_r(g_blendshapes); break;
-                case fnv1a_32("mouth", 5):   target = evaluate_mouth(g_blendshapes);   break;
-                case fnv1a_32("face", 4):    target = evaluate_face(g_blendshapes);    break;
+                case fnv1a_32("eyes_l", 6):  target = evaluate_eyes_l(g_blendshapes, mapping.eyes.thresholds);  break;
+                case fnv1a_32("eyes_r", 6):  target = evaluate_eyes_r(g_blendshapes, mapping.eyes.thresholds);  break;
+                case fnv1a_32("brows_l", 7): target = evaluate_brows_l(g_blendshapes, mapping.brows.thresholds); break;
+                case fnv1a_32("brows_r", 7): target = evaluate_brows_r(g_blendshapes, mapping.brows.thresholds); break;
+                case fnv1a_32("mouth", 5):   target = evaluate_mouth(g_blendshapes, mapping.mouth.thresholds);   break;
+                case fnv1a_32("face", 4):    target = evaluate_face(g_blendshapes, mapping.face.thresholds);    break;
                 default: continue;
             }
 
@@ -187,9 +187,20 @@ int run_run(const RunArgs& args) {
                 db.target_hash = target;
                 db.last_change_ms = now_ms;
             }
-            int db_ms = 60;
+            int db_ms = debounce_default;
             switch (gid) {
-                case fnv1a_32("eyes_l", 6): case fnv1a_32("eyes_r", 6): db_ms = 20; break;
+                case fnv1a_32("eyes_l", 6): case fnv1a_32("eyes_r", 6):
+                    db_ms = mapping.eyes.debounce_ms.value_or(20);
+                    break;
+                case fnv1a_32("brows_l", 7): case fnv1a_32("brows_r", 7):
+                    db_ms = mapping.brows.debounce_ms.value_or(debounce_default);
+                    break;
+                case fnv1a_32("mouth", 5):
+                    db_ms = mapping.mouth.debounce_ms.value_or(debounce_default);
+                    break;
+                case fnv1a_32("face", 4):
+                    db_ms = mapping.face.debounce_ms.value_or(debounce_default);
+                    break;
             }
             if (db.current_hash != db.target_hash &&
                 (now_ms - db.last_change_ms) > static_cast<uint64_t>(db_ms)) {
