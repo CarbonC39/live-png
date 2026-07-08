@@ -55,7 +55,6 @@ static constexpr float JAW_A         = 0.55f;   // widest (rare — extreme wide
 static constexpr float JAW_OPEN      = 0.18f;   // broad middle range
 static constexpr float JAW_HALF      = 0.1f;    // slight
 static constexpr float MOUTH_SMILE   = 0.5f;
-static constexpr float MOUTH_SMILE_JAW_MAX = 0.08f;  // nearly shut
 static constexpr float MOUTH_SAD     = 0.5f;
 
 // Face
@@ -189,26 +188,26 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && jaw > lookup_threshold(t, "e", "jawOpen", MOUTH_E_JAW))
         return HASH_e;
 
-    // Open-mouth fallbacks (by openness — widest first)
-    float a_thresh = lookup_threshold(t, "a", "jawOpen", JAW_A);
-    float open_thresh = lookup_threshold(t, "open", "jawOpen", JAW_OPEN);
-    float half_thresh = lookup_threshold(t, "half", "jawOpen", JAW_HALF);
-
-    // a = widest opening, purely by jawOpen
-    if (jaw > a_thresh)
-        return HASH_a;
-    if (jaw > open_thresh)
-        return HASH_open;
-    if (jaw > half_thresh)
-        return HASH_half;
-
-    // Closed-mouth emotions (only when mouth is nearly shut)
-    if (jaw < MOUTH_SMILE_JAW_MAX) {
-        if (mouthSmileSum > lookup_threshold(t, "smile", "mouthSmileSum", MOUTH_SMILE))
+    // Closed-mouth emotions (before open/half, so a genuine smile with
+    // slightly open mouth isn't intercepted by open states).
+    // Also require eyes open — prevents blink false-positives.
+    bool eyes_open = b[IDX_eyeBlinkLeft] < 0.3f && b[IDX_eyeBlinkRight] < 0.3f;
+    if (eyes_open && jaw < lookup_threshold(t, "smile", "jawOpen", 0.2f)) {
+        if (mouthSmileSum > lookup_threshold(t, "smile", "mouthSmileSum", MOUTH_SMILE)
+            && mouthFrownSum < lookup_threshold(t, "smile", "mouthFrownSum", 0.2f))
             return HASH_smile;
-        if (mouthFrownSum > lookup_threshold(t, "sad", "mouthFrownSum", MOUTH_SAD))
+        if (mouthFrownSum > lookup_threshold(t, "sad", "mouthFrownSum", MOUTH_SAD)
+            && mouthSmileSum < lookup_threshold(t, "sad", "mouthSmileSum", 0.2f))
             return HASH_sad;
     }
+
+    // Open-mouth fallbacks (by openness — widest first)
+    if (jaw > lookup_threshold(t, "a", "jawOpen", JAW_A))
+        return HASH_a;
+    if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
+        return HASH_open;
+    if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF))
+        return HASH_half;
 
     return HASH_closed;
 }
