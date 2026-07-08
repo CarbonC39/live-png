@@ -205,9 +205,9 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && mFunnel < 0.10f)
         return HASH_i;
 
-    // E (え): stretched + moderately open
-    if (mStretch > lookup_threshold(t, "e", "stretchSum", 0.15f)
-        && jaw > lookup_threshold(t, "e", "jawOpen", 0.08f)
+    // E (え): stretched + moderately open (high stretch bar — not just lip twitch)
+    if (mStretch > lookup_threshold(t, "e", "stretchSum", 0.25f)
+        && jaw > lookup_threshold(t, "e", "jawOpen", 0.12f)
         && jaw < lookup_threshold(t, "e", "jawMax", 0.25f))
         return HASH_e;
 
