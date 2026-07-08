@@ -81,6 +81,11 @@ ConfigData load_config_json(const std::string& path) {
                 std::exit(1);
             }
             for (const auto& [state_name, s] : g["states"].items()) {
+                if (!s.contains("texture") || !s.contains("x") || !s.contains("y")
+                    || !s.contains("w") || !s.contains("h")) {
+                    LOG_ERROR("config.json group '%s' state '%s' missing texture/x/y/w/h", name.c_str(), state_name.c_str());
+                    std::exit(1);
+                }
                 StateConfig sc;
                 sc.texture = s["texture"].get<std::string>();
                 sc.x = s["x"].get<int>();
@@ -146,6 +151,10 @@ MappingOverride load_mapping_json(const std::string& path) {
 
     if (j.contains("custom_params")) {
         for (const auto& cp : j["custom_params"]) {
+            if (!cp.contains("osc_address") || !cp.contains("index")) {
+                LOG_ERROR("config.json custom_param missing osc_address or index");
+                std::exit(1);
+            }
             CustomParamMapping cpm;
             cpm.osc_address = cp["osc_address"].get<std::string>();
             cpm.index = cp["index"].get<uint8_t>();
