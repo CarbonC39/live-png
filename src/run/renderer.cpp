@@ -114,7 +114,7 @@ std::vector<RenderItem> build_render_items(const ConfigData& cfg,
                 auto si = group.states.find("");
                 if (si != group.states.end()) {
                     auto sh = state_hash_map.find("");
-                    ri.fallback_state_hash = (sh != state_hash_map.end()) ? sh->second : 0u;
+                    ri.fallback_state_hash = (sh != state_hash_map.end()) ? sh->second : UINT32_MAX;
                 }
             } else {
                 // Dynamic group — count non-empty keys
@@ -125,11 +125,11 @@ std::vector<RenderItem> build_render_items(const ConfigData& cfg,
                 ri.state_count = count;
                 // fallback state = "normal"
                 auto sh = state_hash_map.find("normal");
-                ri.fallback_state_hash = (sh != state_hash_map.end()) ? sh->second : 0u;
+                ri.fallback_state_hash = (sh != state_hash_map.end()) ? sh->second : UINT32_MAX;
             }
         } else {
             ri.state_count = 0;
-            ri.fallback_state_hash = 0u;
+            ri.fallback_state_hash = UINT32_MAX;
         }
 
         ri.state_offset = offset;
