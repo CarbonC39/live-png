@@ -122,7 +122,13 @@ file(GLOB PSD_SDK_SOURCES
 )
 add_library(psd_sdk STATIC ${PSD_SDK_SOURCES})
 target_include_directories(psd_sdk PUBLIC ${psd_sdk_SOURCE_DIR}/src)
-target_compile_definitions(psd_sdk PRIVATE PSD_PLATFORM_LINUX=1)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_definitions(psd_sdk PRIVATE PSD_PLATFORM_LINUX=1)
+elseif(WIN32)
+    target_compile_definitions(psd_sdk PRIVATE PSD_PLATFORM_WINDOWS=1)
+elseif(APPLE)
+    target_compile_definitions(psd_sdk PRIVATE PSD_PLATFORM_MAC=1)
+endif()
 
 # --- SDL3 (system) ---
 find_package(SDL3 REQUIRED)
@@ -1176,7 +1182,7 @@ ConfigData build_config(const RawLayerTree& tree, float scale) {
                 sc.y = se.cropped.offset_y;
                 sc.w = se.cropped.w;
                 sc.h = se.cropped.h;
-                sc.mirror = (se.side == "l" && state == "smirk" || state == "curl"); // _l derived from mirror
+                sc.mirror = (se.side == "l" && (state == "smirk" || state == "curl"));
                 cfg.groups[group].states[full_state] = std::move(sc);
             }
         }
@@ -2382,18 +2388,17 @@ int run_run(const RunArgs& args) {
             cfg.groups[gname + "_r"] = std::move(gc_r);
             cfg.groups.erase(gname);
 
-            // Update render_order
-            for (auto& roe : cfg.render_order) {
+            // Update render_order — build new vector to avoid dangling pointers on insert
+            std::vector<RenderOrderEntry> new_order;
+            for (const auto& roe : cfg.render_order) {
                 if (roe.group == gname) {
-                    // Insert _r and _l entries (order: _l first, then _r)
-                    roe.group = gname + "_l";
-                    auto it = std::find_if(cfg.render_order.begin(), cfg.render_order.end(),
-                        [&](const auto& r) { return &r == &roe; });
-                    RenderOrderEntry roe_r = {gname + "_r", "dynamic"};
-                    cfg.render_order.insert(it + 1, roe_r);
-                    break;
+                    new_order.push_back({gname + "_l", "dynamic"});
+                    new_order.push_back({gname + "_r", "dynamic"});
+                } else {
+                    new_order.push_back(roe);
                 }
             }
+            cfg.render_order = std::move(new_order);
 
             // Update hash maps
             group_hash_map[gname + "_l"] = fnv1a_32((gname + "_l").c_str());
@@ -2486,13 +2491,15 @@ int run_run(const RunArgs& args) {
             uint32_t target = 0;
             uint32_t gid = render_items[i].group_id_hash;
             // Match group by hash — dispatch to correct evaluator
-            if (gid == fnv1a_32("eyes_l"))       target = evaluate_eyes_l(g_blendshapes);
-            else if (gid == fnv1a_32("eyes_r"))  target = evaluate_eyes_r(g_blendshapes);
-            else if (gid == fnv1a_32("brows_l"))  target = evaluate_brows_l(g_blendshapes);
-            else if (gid == fnv1a_32("brows_r"))  target = evaluate_brows_r(g_blendshapes);
-            else if (gid == fnv1a_32("mouth"))    target = evaluate_mouth(g_blendshapes);
-            else if (gid == fnv1a_32("face"))     target = evaluate_face(g_blendshapes);
-            else continue;
+            switch (gid) {
+                case fnv1a_32("eyes_l"):  target = evaluate_eyes_l(g_blendshapes);  break;
+                case fnv1a_32("eyes_r"):  target = evaluate_eyes_r(g_blendshapes);  break;
+                case fnv1a_32("brows_l"): target = evaluate_brows_l(g_blendshapes); break;
+                case fnv1a_32("brows_r"): target = evaluate_brows_r(g_blendshapes); break;
+                case fnv1a_32("mouth"):   target = evaluate_mouth(g_blendshapes);   break;
+                case fnv1a_32("face"):    target = evaluate_face(g_blendshapes);    break;
+                default: continue;
+            }
 
             auto& db = debounce_states[i];
             if (target != db.target_hash) {
@@ -2500,7 +2507,9 @@ int run_run(const RunArgs& args) {
                 db.last_change_ms = now_ms;
             }
             int db_ms = 60;
-            if (gid == fnv1a_32("eyes_l") || gid == fnv1a_32("eyes_r")) db_ms = 20;
+            switch (gid) {
+                case fnv1a_32("eyes_l"): case fnv1a_32("eyes_r"): db_ms = 20; break;
+            }
             if (db.current_hash != db.target_hash &&
                 (now_ms - db.last_change_ms) > static_cast<uint64_t>(db_ms)) {
                 db.current_hash = db.target_hash;
