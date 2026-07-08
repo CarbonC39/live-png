@@ -65,7 +65,7 @@ static constexpr float MOUTH_FUNNEL = 0.20f;
 static constexpr float MOUTH_PUCKER = 0.25f;
 static constexpr float JAW_HALF     = 0.15f;
 static constexpr float JAW_OPEN     = 0.20f;
-static constexpr float JAW_A        = 0.50f;
+static constexpr float JAW_A        = 0.55f;
 static constexpr float MOUTH_SMILE  = 0.15f;
 
 // ── Eyes ──
@@ -174,7 +174,8 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         if (jaw < 0.10f) return HASH_SMILE;
     }
 
-    if (mStretch > lookup_threshold(t, "e", "stretchSum", 0.25f) && jaw > 0.10f)
+    // E has upper jaw bound — wide-open mouths should fall through to Open
+    if (mStretch > lookup_threshold(t, "e", "stretchSum", 0.25f) && jaw > 0.10f && jaw < 0.25f)
         return HASH_E;
 
     // 4. Asymmetrical overrides (smirk/curl) — check before jaw gate,
