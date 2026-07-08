@@ -42,3 +42,21 @@ CropResult crop_aabb(const uint8_t* rgba, int w, int h) {
     }
     return result;
 }
+
+SplitResult center_split(const uint8_t* rgba, int w, int h) {
+    int mid = w / 2;
+    // Left half: [0, mid)
+    CropResult left  = crop_aabb(rgba, mid, h);
+    // Right half: [mid, w), adjust offset_x
+    CropResult right = crop_aabb(rgba + static_cast<size_t>(mid) * 4, w - mid, h);
+    right.offset_x += mid;
+    return {std::move(left), std::move(right)};
+}
+
+int derive_mirror_offset_x(int center_x, int old_offset_x, int width) {
+    // Mirror: new_x is symmetric about center_x
+    // old_right_edge = old_offset_x + width
+    // new_left_edge = center_x + (center_x - old_right_edge)
+    //              = 2 * center_x - old_offset_x - width
+    return 2 * center_x - old_offset_x - width;
+}

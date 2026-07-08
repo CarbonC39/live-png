@@ -10,3 +10,11 @@ struct CropResult {
 };
 
 CropResult crop_aabb(const uint8_t* rgba, int w, int h);
+
+struct SplitResult {
+    CropResult left;
+    CropResult right;
+};
+
+SplitResult center_split(const uint8_t* rgba, int w, int h);
+int derive_mirror_offset_x(int center_x, int old_offset_x, int width);
