@@ -187,9 +187,10 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     float mPucker = b[IDX_mouthPucker];
     float mStretch = b[IDX_mouthStretchLeft] + b[IDX_mouthStretchRight];
 
-    // O (お): funnel + open jaw
-    if (mFunnel > lookup_threshold(t, "o", "funnel", 0.15f)
-        && jaw > lookup_threshold(t, "o", "jawOpen", 0.10f))
+    // O (お): funnel + open jaw, but NOT if actively smiling
+    if (mFunnel > lookup_threshold(t, "o", "funnel", 0.20f)
+        && jaw > lookup_threshold(t, "o", "jawOpen", 0.10f)
+        && mouthSmileSum < lookup_threshold(t, "o", "smileGuard", 0.30f))
         return HASH_o;
 
     // U (う): pucker + funnel (double puckered)
