@@ -3,6 +3,7 @@
 #include "common/hash.h"
 #include "common/logger.h"
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <set>
 #include <unordered_set>
@@ -95,11 +96,12 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
 
     for (auto it = tree.layers.rbegin(); it != tree.layers.rend(); ++it) {
         const auto& layer = *it;
-        if (!layer.visible) continue;
         std::string name_lower = layer.name;
         std::transform(name_lower.begin(), name_lower.end(), name_lower.begin(), ::tolower);
+        name_lower.erase(std::remove_if(name_lower.begin(), name_lower.end(), ::isspace), name_lower.end());
 
         std::string group = classify_group(name_lower);
+        if (!layer.visible && group.empty()) continue;
         CropResult cropped = crop_aabb(layer.rgba.data(), layer.width, layer.height);
 
         if (group.empty()) {
@@ -221,25 +223,35 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
                 }
 
                 // Follow fallback chain
-                auto fit = FALLBACKS.find(group);
-                if (fit != FALLBACKS.end()) {
-                    auto sit = fit->second.find(state);
-                    if (sit != fit->second.end()) {
-                        std::string fallback_state = sit->second;
-                        if (group == "eyes" || group == "brows") {
-                            std::string fb_var = fallback_state + "_" + std::string(1, var.back());
-                            if (states.find(fb_var) != states.end()) {
-                                states[var] = states[fb_var];
-                                continue;
-                            }
-                        } else if (states.find(fallback_state) != states.end()) {
-                            states[var] = states[fallback_state];
-                            continue;
-                        }
+                std::string current_state = state;
+                bool resolved = false;
+
+                while (true) {
+                    auto fit = FALLBACKS.find(group);
+                    if (fit == FALLBACKS.end()) break;
+
+                    auto sit = fit->second.find(current_state);
+                    if (sit == fit->second.end()) break;
+
+                    std::string fallback_base = sit->second;
+                    std::string fallback_var = fallback_base;
+                    if (group == "eyes" || group == "brows") {
+                        fallback_var += "_" + std::string(1, var.back());
                     }
+
+                    if (states.find(fallback_var) != states.end()) {
+                        states[var] = states[fallback_var];
+                        resolved = true;
+                        LOG_INFO("  -> Resolved '%s' by falling back to '%s'", var.c_str(), fallback_var.c_str());
+                        break;
+                    }
+
+                    current_state = fallback_base;
                 }
-                // Ultimate fallback: leave empty (renderer will skip)
-                LOG_WARN("No fallback available for %s '%s' - will render empty.", group.c_str(), var.c_str());
+
+                if (!resolved) {
+                    LOG_WARN("  -> No fallback available for '%s' - will render empty.", var.c_str());
+                }
             }
         }
     }
