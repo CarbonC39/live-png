@@ -197,11 +197,12 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && mFunnel > lookup_threshold(t, "u", "funnel", 0.08f))
         return HASH_u;
 
-    // I (い): stretched + smile + closed jaw + NOT funneling
-    // Japanese 'i' requires mouthSmile to prevent drooping (ref: 0.3-0.5)
+    // I (い): stretched + smile + jaw near-closed + NOT funneling
+    // Jaw constraint tight (0.12) — genuine 'i' keeps jaw shut.
+    // Prevents I from intercepting natural smiles (which have stretch+smile).
     if (mStretch > lookup_threshold(t, "i", "stretchSum", 0.20f)
         && mouthSmileSum > lookup_threshold(t, "i", "smileSum", 0.15f)
-        && jaw < lookup_threshold(t, "i", "jawOpen", 0.20f)
+        && jaw < lookup_threshold(t, "i", "jawOpen", 0.12f)
         && mFunnel < 0.10f)
         return HASH_i;
 
