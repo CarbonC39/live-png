@@ -46,9 +46,9 @@ static constexpr float CURL_PUCKER  = 0.10f;
 static constexpr float CURL_FROWN   = 0.05f;
 static constexpr float MOUTH_FUNNEL = 0.10f;   // funnel range 0.02-0.18
 static constexpr float MOUTH_PUCKER = 0.15f;   // pucker range 0.02-0.27
-static constexpr float JAW_A        = 0.12f;   // jaw peak ~0.116
-static constexpr float JAW_OPEN     = 0.08f;   // jaw midrange
-static constexpr float JAW_HALF     = 0.05f;   // jaw resting ~0.04
+static constexpr float JAW_A        = 0.18f;   // wide
+static constexpr float JAW_OPEN     = 0.12f;   // normal expression
+static constexpr float JAW_HALF     = 0.08f;   // above resting range (0.035-0.066)
 static constexpr float MOUTH_SMILE  = 0.1f;
 
 static constexpr float CHEEK_PUFF = 0.3f;
