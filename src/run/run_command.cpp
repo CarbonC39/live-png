@@ -144,6 +144,16 @@ int run_run(const RunArgs& args) {
                 g_blendshapes[IDX_eyeWideLeft]       = g_blendshapes[IDX_eyeWideRight];
             }
         }
+        if (mapping.brows.force_symmetry.value_or(false)) {
+            std::string src = mapping.brows.symmetry_source.value_or("left");
+            if (src == "left") {
+                g_blendshapes[IDX_browDownRight]     = g_blendshapes[IDX_browDownLeft];
+                g_blendshapes[IDX_browOuterUpRight]  = g_blendshapes[IDX_browOuterUpLeft];
+            } else {
+                g_blendshapes[IDX_browDownLeft]      = g_blendshapes[IDX_browDownRight];
+                g_blendshapes[IDX_browOuterUpLeft]   = g_blendshapes[IDX_browOuterUpRight];
+            }
+        }
         if (mapping.mouth.force_symmetry.value_or(false)) {
             std::string src = mapping.mouth.symmetry_source.value_or("left");
             if (src == "left") {
