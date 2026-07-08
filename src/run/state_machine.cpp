@@ -25,33 +25,33 @@ float lookup_threshold(
     return it->second;
 }
 
-// ── Default thresholds ──
-static constexpr float EYE_CLOSED    = 0.65f;
-static constexpr float EYE_HALF      = 0.25f;
-static constexpr float EYE_SURPRISED = 0.10f;
-static constexpr float EYE_SMILE     = 0.4f;
-static constexpr float EYE_SMILE_BLINK_MAX = 0.3f;
-static constexpr float EYE_DOWN      = 0.5f;
+// ── Default thresholds (all set to be very sensitive for real ARKit) ──
+static constexpr float EYE_CLOSED    = 0.5f;
+static constexpr float EYE_HALF      = 0.15f;
+static constexpr float EYE_SURPRISED = 0.08f;
+static constexpr float EYE_SMILE     = 0.3f;
+static constexpr float EYE_SMILE_BLINK_MAX = 0.35f;
+static constexpr float EYE_DOWN      = 0.3f;
 
-static constexpr float BROW_ANGRY     = 0.1f;
-static constexpr float BROW_SURPRISED = 0.2f;
-static constexpr float BROW_SAD       = 0.3f;
+static constexpr float BROW_ANGRY     = 0.08f;
+static constexpr float BROW_SURPRISED = 0.1f;
+static constexpr float BROW_SAD       = 0.2f;
 
-static constexpr float SMIRK_DIFF  = 0.1f;
-static constexpr float SMIRK_MAX   = 0.15f;
-static constexpr float CURL_ROLL   = 0.05f;
-static constexpr float CURL_SHRUG  = 0.05f;
-static constexpr float CURL_PUCKER = 0.4f;
-static constexpr float MOUTH_FUNNEL  = 0.3f;
-static constexpr float MOUTH_PUCKER  = 0.3f;
-static constexpr float MOUTH_STRETCH = 0.25f;
-static constexpr float JAW_A         = 0.25f;
-static constexpr float JAW_OPEN      = 0.18f;
-static constexpr float JAW_HALF      = 0.08f;
-static constexpr float MOUTH_SMILE   = 0.2f;
+static constexpr float SMIRK_DIFF  = 0.08f;
+static constexpr float SMIRK_MAX   = 0.1f;
+static constexpr float CURL_ROLL   = 0.03f;
+static constexpr float CURL_SHRUG  = 0.03f;
+static constexpr float CURL_PUCKER = 0.2f;
+static constexpr float MOUTH_FUNNEL  = 0.15f;
+static constexpr float MOUTH_PUCKER  = 0.15f;
+static constexpr float MOUTH_STRETCH = 0.15f;
+static constexpr float JAW_A         = 0.15f;
+static constexpr float JAW_OPEN      = 0.1f;
+static constexpr float JAW_HALF      = 0.04f;
+static constexpr float MOUTH_SMILE   = 0.1f;
 
-static constexpr float CHEEK_PUFF = 0.25f;
-static constexpr float FACE_SMILE = 0.25f;
+static constexpr float CHEEK_PUFF = 0.15f;
+static constexpr float FACE_SMILE = 0.15f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
@@ -172,17 +172,17 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     if (mouthStretchSum > stretch) {
         if (jaw > lookup_threshold(t, "a", "jawOpen", JAW_A))
             return HASH_a;
-        if (jaw > lookup_threshold(t, "e_lo", "jawOpen", 0.05f))
+        if (jaw > lookup_threshold(t, "e_lo", "jawOpen", 0.04f))
             return HASH_e;
         return HASH_i;  // clenched
     }
 
     // Layer 3: Shaped vowels (funnel/pucker)
     if (b[IDX_mouthFunnel] > lookup_threshold(t, "o", "mouthFunnel", MOUTH_FUNNEL)
-        && jaw > lookup_threshold(t, "o", "jawOpen", 0.1f))
+        && jaw > lookup_threshold(t, "o", "jawOpen", 0.05f))
         return HASH_o;
     if (b[IDX_mouthPucker] > lookup_threshold(t, "u", "mouthPucker", MOUTH_PUCKER)
-        && jaw < lookup_threshold(t, "u", "jawOpen", 0.25f))
+        && jaw < lookup_threshold(t, "u", "jawOpen", 0.2f))
         return HASH_u;
 
     // Layer 4: Pure-size fallbacks
@@ -192,8 +192,7 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         return HASH_half;
 
     // Layer 5: Closed-mouth emotions
-    if (mouthSmileSum > lookup_threshold(t, "smile", "mouthSmileSum", MOUTH_SMILE)
-        && jaw < lookup_threshold(t, "smile", "jawOpen", 0.35f))
+    if (mouthSmileSum > lookup_threshold(t, "smile", "mouthSmileSum", MOUTH_SMILE))
         return HASH_smile;
     // Sad is triggered by browInnerUp (emotional proxy) not mouth shape
     if (b[IDX_browInnerUp] > lookup_threshold(t, "sad", "browInnerUp", BROW_SAD))
