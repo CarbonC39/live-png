@@ -94,8 +94,8 @@ int run_run(const RunArgs& args) {
             group_hash_map[gname + "_l"] = fnv1a_32((gname + "_l").c_str());
             group_hash_map[gname + "_r"] = fnv1a_32((gname + "_r").c_str());
             // Check collisions again
-            if (!all_hashes.insert(group_hash_map[gname + "_l"]).second) std::abort();
-            if (!all_hashes.insert(group_hash_map[gname + "_r"]).second) std::abort();
+            if (!group_hashes.insert(group_hash_map[gname + "_l"]).second) std::abort();
+            if (!group_hashes.insert(group_hash_map[gname + "_r"]).second) std::abort();
         }
     }
 
