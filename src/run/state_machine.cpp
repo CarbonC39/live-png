@@ -41,8 +41,8 @@ static constexpr float CURL_FROWN   = 0.05f;
 static constexpr float MOUTH_FUNNEL = 0.25f;
 static constexpr float MOUTH_PUCKER = 0.30f;
 static constexpr float JAW_HALF     = 0.15f;
-static constexpr float JAW_OPEN     = 0.25f;
-static constexpr float JAW_A        = 0.35f;
+static constexpr float JAW_OPEN     = 0.30f;
+static constexpr float JAW_A        = 0.45f;
 static constexpr float MOUTH_SMILE  = 0.10f;
 
 static constexpr float CHEEK_PUFF   = 0.40f;
@@ -52,7 +52,7 @@ static constexpr float FACE_JAW_OPEN = 0.30f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
-static uint32_t HASH_smirk, HASH_curl, HASH_o, HASH_u, HASH_a, HASH_open;
+static uint32_t HASH_smirk, HASH_curl, HASH_o, HASH_u, HASH_i, HASH_e, HASH_a, HASH_open;
 static uint32_t HASH_puff;
 
 static bool hashes_inited = false;
@@ -70,6 +70,8 @@ static void init_state_hashes() {
     HASH_curl      = fnv1a_32("curl");
     HASH_o         = fnv1a_32("o");
     HASH_u         = fnv1a_32("u");
+    HASH_i         = fnv1a_32("i");
+    HASH_e         = fnv1a_32("e");
     HASH_a         = fnv1a_32("a");
     HASH_open      = fnv1a_32("open");
     HASH_puff      = fnv1a_32("puff");
@@ -187,7 +189,16 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && jaw < lookup_threshold(t, "u", "jawOpen", 0.2f))
         return HASH_u;
 
-    // Layer 4: Pure-size fallbacks
+    // Layer 4: Stretched vowel shapes (i = wide clenched, e = wide slightly open)
+    float mouthStretchSum = b[IDX_mouthStretchLeft] + b[IDX_mouthStretchRight];
+    if (mouthStretchSum > lookup_threshold(t, "stretchBase", "sum", 0.25f)) {
+        if (jaw < lookup_threshold(t, "i", "jawOpen", 0.10f))
+            return HASH_i;
+        if (jaw < lookup_threshold(t, "e", "jawOpen", 0.20f))
+            return HASH_e;
+    }
+
+    // Layer 5: Pure-size fallbacks
     if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
         return HASH_open;
     if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF))
