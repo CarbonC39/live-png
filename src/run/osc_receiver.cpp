@@ -113,6 +113,7 @@ int init_tracking(int port, const std::string& vts_ip) {
     return g_sockfd;
 }
 
+static bool g_vts_first_frame = true;
 static uint64_t g_vts_last_waiting_log_ms = 0;
 
 void trigger_vts_handshake(uint64_t current_ms) {
@@ -157,8 +158,6 @@ static void parse_osc_frame(char* buf, ssize_t len) {
         g_raw_blendshapes[entry->index] = tosc_getNextFloat(&osc);
     }
 }
-
-static bool g_vts_first_frame = true;
 
 static void parse_vts_frame(const char* buf, ssize_t len) {
     auto j = json::parse(buf, buf + len, nullptr, false);
