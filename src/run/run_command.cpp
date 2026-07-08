@@ -214,7 +214,9 @@ int run_run(const RunArgs& args) {
                     db_ms = mapping.brows.debounce_ms.value_or(debounce_default);
                     break;
                 case fnv1a_32("mouth", 5):
-                    db_ms = mapping.mouth.debounce_ms.value_or(debounce_default);
+                    // Mouth debounce 0 — speech causes rapid jawOpen changes
+                    // that would keep resetting a non-zero timer, freezing the mouth.
+                    db_ms = mapping.mouth.debounce_ms.value_or(0);
                     break;
                 case fnv1a_32("face", 4):
                     db_ms = mapping.face.debounce_ms.value_or(debounce_default);
