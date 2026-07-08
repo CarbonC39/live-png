@@ -9,8 +9,10 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <cstring>
+#include <cctype>
 #include <cstdlib>
 #include <algorithm>
+#include <unordered_set>
 #include <string_view>
 
 using json = nlohmann::json;
