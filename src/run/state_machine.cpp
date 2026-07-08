@@ -156,7 +156,7 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && jaw > lookup_threshold(t, "e", "jawOpen", 0.15f))
         return HASH_e;
     if (jaw > lookup_threshold(t, "a", "jawOpen", 0.4f)
-        && jaw <= 0.5f)  // upper bound is structural, not a threshold — allows "open" to be reachable
+        && jaw <= lookup_threshold(t, "open", "jawOpen", 0.5f))
         return HASH_a;
 
     // Fallbacks

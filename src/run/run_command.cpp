@@ -98,18 +98,19 @@ int run_run(const RunArgs& args) {
     // 5. Build blend hash table
     build_blend_hash_table(mapping.custom_params);
 
-    // 6. Load textures
+    // 6. Init OSC socket BEFORE renderer. If port is occupied, fail fast
+    //    without leaking SDL textures/renderer/window.
+    int sockfd = init_osc_socket(args.port);
+    if (sockfd < 0) return 1;
+
+    // 7. Init renderer + load textures
     auto ctx = init_renderer(cfg.canvas.width, cfg.canvas.height);
     auto state_entries = load_textures(ctx.renderer, cfg, args.asset_dir, state_hash_map);
     auto render_items  = build_render_items(cfg, group_hash_map, state_hash_map);
 
-    // 7. Init debounce
+    // 8. Init debounce
     std::vector<DebounceState> debounce_states;
     init_debounce_states(debounce_states, render_items.size());
-
-    // 8. Init OSC
-    int sockfd = init_osc_socket(args.port);
-    if (sockfd < 0) return 1;
 
     // 9. Set debounce / EMA from mapping
     int debounce_default = mapping.global_debounce_ms.value_or(60);
@@ -121,59 +122,62 @@ int run_run(const RunArgs& args) {
         uint64_t now_ms = SDL_GetTicks();
 
         drain_udp(sockfd);
-        apply_ema_filter();
 
-        // Force symmetry
+        // Force symmetry — must apply to g_raw_blendshapes BEFORE EMA.
+        // If applied to g_blendshapes after EMA, the filter's history and
+        // the overridden values would mix, causing data oscillation.
         if (mapping.eyes.force_symmetry.value_or(false)) {
             std::string src = mapping.eyes.symmetry_source.value_or("left");
             if (src == "left") {
-                g_blendshapes[IDX_eyeBlinkRight]     = g_blendshapes[IDX_eyeBlinkLeft];
-                g_blendshapes[IDX_eyeLookDownRight]  = g_blendshapes[IDX_eyeLookDownLeft];
-                g_blendshapes[IDX_eyeLookUpRight]    = g_blendshapes[IDX_eyeLookUpLeft];
-                g_blendshapes[IDX_eyeLookInRight]    = g_blendshapes[IDX_eyeLookInLeft];
-                g_blendshapes[IDX_eyeLookOutRight]   = g_blendshapes[IDX_eyeLookOutLeft];
-                g_blendshapes[IDX_eyeSquintRight]    = g_blendshapes[IDX_eyeSquintLeft];
-                g_blendshapes[IDX_eyeWideRight]      = g_blendshapes[IDX_eyeWideLeft];
+                g_raw_blendshapes[IDX_eyeBlinkRight]     = g_raw_blendshapes[IDX_eyeBlinkLeft];
+                g_raw_blendshapes[IDX_eyeLookDownRight]  = g_raw_blendshapes[IDX_eyeLookDownLeft];
+                g_raw_blendshapes[IDX_eyeLookUpRight]    = g_raw_blendshapes[IDX_eyeLookUpLeft];
+                g_raw_blendshapes[IDX_eyeLookInRight]    = g_raw_blendshapes[IDX_eyeLookInLeft];
+                g_raw_blendshapes[IDX_eyeLookOutRight]   = g_raw_blendshapes[IDX_eyeLookOutLeft];
+                g_raw_blendshapes[IDX_eyeSquintRight]    = g_raw_blendshapes[IDX_eyeSquintLeft];
+                g_raw_blendshapes[IDX_eyeWideRight]      = g_raw_blendshapes[IDX_eyeWideLeft];
             } else {
-                g_blendshapes[IDX_eyeBlinkLeft]      = g_blendshapes[IDX_eyeBlinkRight];
-                g_blendshapes[IDX_eyeLookDownLeft]   = g_blendshapes[IDX_eyeLookDownRight];
-                g_blendshapes[IDX_eyeLookUpLeft]     = g_blendshapes[IDX_eyeLookUpRight];
-                g_blendshapes[IDX_eyeLookInLeft]     = g_blendshapes[IDX_eyeLookInRight];
-                g_blendshapes[IDX_eyeLookOutLeft]    = g_blendshapes[IDX_eyeLookOutRight];
-                g_blendshapes[IDX_eyeSquintLeft]     = g_blendshapes[IDX_eyeSquintRight];
-                g_blendshapes[IDX_eyeWideLeft]       = g_blendshapes[IDX_eyeWideRight];
+                g_raw_blendshapes[IDX_eyeBlinkLeft]      = g_raw_blendshapes[IDX_eyeBlinkRight];
+                g_raw_blendshapes[IDX_eyeLookDownLeft]   = g_raw_blendshapes[IDX_eyeLookDownRight];
+                g_raw_blendshapes[IDX_eyeLookUpLeft]     = g_raw_blendshapes[IDX_eyeLookUpRight];
+                g_raw_blendshapes[IDX_eyeLookInLeft]     = g_raw_blendshapes[IDX_eyeLookInRight];
+                g_raw_blendshapes[IDX_eyeLookOutLeft]    = g_raw_blendshapes[IDX_eyeLookOutRight];
+                g_raw_blendshapes[IDX_eyeSquintLeft]     = g_raw_blendshapes[IDX_eyeSquintRight];
+                g_raw_blendshapes[IDX_eyeWideLeft]       = g_raw_blendshapes[IDX_eyeWideRight];
             }
         }
         if (mapping.brows.force_symmetry.value_or(false)) {
             std::string src = mapping.brows.symmetry_source.value_or("left");
             if (src == "left") {
-                g_blendshapes[IDX_browDownRight]     = g_blendshapes[IDX_browDownLeft];
-                g_blendshapes[IDX_browOuterUpRight]  = g_blendshapes[IDX_browOuterUpLeft];
+                g_raw_blendshapes[IDX_browDownRight]     = g_raw_blendshapes[IDX_browDownLeft];
+                g_raw_blendshapes[IDX_browOuterUpRight]  = g_raw_blendshapes[IDX_browOuterUpLeft];
             } else {
-                g_blendshapes[IDX_browDownLeft]      = g_blendshapes[IDX_browDownRight];
-                g_blendshapes[IDX_browOuterUpLeft]   = g_blendshapes[IDX_browOuterUpRight];
+                g_raw_blendshapes[IDX_browDownLeft]      = g_raw_blendshapes[IDX_browDownRight];
+                g_raw_blendshapes[IDX_browOuterUpLeft]   = g_raw_blendshapes[IDX_browOuterUpRight];
             }
         }
         if (mapping.mouth.force_symmetry.value_or(false)) {
             std::string src = mapping.mouth.symmetry_source.value_or("left");
             if (src == "left") {
-                g_blendshapes[IDX_mouthSmileRight]    = g_blendshapes[IDX_mouthSmileLeft];
-                g_blendshapes[IDX_mouthFrownRight]    = g_blendshapes[IDX_mouthFrownLeft];
-                g_blendshapes[IDX_mouthStretchRight]  = g_blendshapes[IDX_mouthStretchLeft];
-                g_blendshapes[IDX_mouthDimpleRight]   = g_blendshapes[IDX_mouthDimpleLeft];
-                g_blendshapes[IDX_mouthPressRight]    = g_blendshapes[IDX_mouthPressLeft];
-                g_blendshapes[IDX_mouthLowerDownRight]= g_blendshapes[IDX_mouthLowerDownLeft];
-                g_blendshapes[IDX_mouthUpperUpRight]  = g_blendshapes[IDX_mouthUpperUpLeft];
+                g_raw_blendshapes[IDX_mouthSmileRight]    = g_raw_blendshapes[IDX_mouthSmileLeft];
+                g_raw_blendshapes[IDX_mouthFrownRight]    = g_raw_blendshapes[IDX_mouthFrownLeft];
+                g_raw_blendshapes[IDX_mouthStretchRight]  = g_raw_blendshapes[IDX_mouthStretchLeft];
+                g_raw_blendshapes[IDX_mouthDimpleRight]   = g_raw_blendshapes[IDX_mouthDimpleLeft];
+                g_raw_blendshapes[IDX_mouthPressRight]    = g_raw_blendshapes[IDX_mouthPressLeft];
+                g_raw_blendshapes[IDX_mouthLowerDownRight]= g_raw_blendshapes[IDX_mouthLowerDownLeft];
+                g_raw_blendshapes[IDX_mouthUpperUpRight]  = g_raw_blendshapes[IDX_mouthUpperUpLeft];
             } else {
-                g_blendshapes[IDX_mouthSmileLeft]     = g_blendshapes[IDX_mouthSmileRight];
-                g_blendshapes[IDX_mouthFrownLeft]     = g_blendshapes[IDX_mouthFrownRight];
-                g_blendshapes[IDX_mouthStretchLeft]   = g_blendshapes[IDX_mouthStretchRight];
-                g_blendshapes[IDX_mouthDimpleLeft]    = g_blendshapes[IDX_mouthDimpleRight];
-                g_blendshapes[IDX_mouthPressLeft]     = g_blendshapes[IDX_mouthPressRight];
-                g_blendshapes[IDX_mouthLowerDownLeft] = g_blendshapes[IDX_mouthLowerDownRight];
-                g_blendshapes[IDX_mouthUpperUpLeft]   = g_blendshapes[IDX_mouthUpperUpRight];
+                g_raw_blendshapes[IDX_mouthSmileLeft]     = g_raw_blendshapes[IDX_mouthSmileRight];
+                g_raw_blendshapes[IDX_mouthFrownLeft]     = g_raw_blendshapes[IDX_mouthFrownRight];
+                g_raw_blendshapes[IDX_mouthStretchLeft]   = g_raw_blendshapes[IDX_mouthStretchRight];
+                g_raw_blendshapes[IDX_mouthDimpleLeft]    = g_raw_blendshapes[IDX_mouthDimpleRight];
+                g_raw_blendshapes[IDX_mouthPressLeft]     = g_raw_blendshapes[IDX_mouthPressRight];
+                g_raw_blendshapes[IDX_mouthLowerDownLeft] = g_raw_blendshapes[IDX_mouthLowerDownRight];
+                g_raw_blendshapes[IDX_mouthUpperUpLeft]   = g_raw_blendshapes[IDX_mouthUpperUpRight];
             }
         }
+
+        apply_ema_filter();
 
         // State machine
         for (size_t i = 0; i < render_items.size(); ++i) {
@@ -212,8 +216,11 @@ int run_run(const RunArgs& args) {
                     db_ms = mapping.face.debounce_ms.value_or(debounce_default);
                     break;
             }
+            // First frame: current_hash is 0, accept target immediately.
+            // Otherwise wait for debounce timer to expire.
             if (db.current_hash != db.target_hash &&
-                (now_ms - db.last_change_ms) > static_cast<uint64_t>(db_ms)) {
+                (db.current_hash == 0 ||
+                 (now_ms - db.last_change_ms) > static_cast<uint64_t>(db_ms))) {
                 db.current_hash = db.target_hash;
             }
         }

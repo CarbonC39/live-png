@@ -115,7 +115,9 @@ void drain_udp(int sockfd) {
 void apply_ema_filter() {
     float alpha = g_ema_alpha;
     float one_minus_alpha = 1.0f - alpha;
-    for (size_t i = 0; i < g_blend_count; ++i) {
+    // Use MAX_BLEND_PARAMS, not g_blend_count: custom params may use sparse
+    // indices (e.g. index 100), and the loop must cover all registered slots.
+    for (size_t i = 0; i < MAX_BLEND_PARAMS; ++i) {
         g_blendshapes[i] = g_blendshapes[i] * one_minus_alpha + g_raw_blendshapes[i] * alpha;
     }
 }
@@ -127,10 +129,22 @@ void build_blend_hash_table(const std::vector<CustomParamMapping>& custom_params
     }
     g_blend_count = 52;
 
-    // Register custom params from mapping_config.json
+    // Register custom params from mapping_config.json.
+    // Apply same rfind('/') last-segment extraction as drain_udp so hashes match.
     for (const auto& cp : custom_params) {
         if (cp.index >= 52 && cp.index < MAX_BLEND_PARAMS && !cp.osc_address.empty()) {
-            g_blend_hashes[g_blend_count] = {fnv1a_32(cp.osc_address.c_str()), cp.index};
+            if (g_blend_count >= MAX_BLEND_PARAMS) {
+                LOG_ERROR("FATAL: Too many blend params (max %zu)", MAX_BLEND_PARAMS);
+                std::abort();
+            }
+            // Extract last segment of OSC address (same logic as drain_udp)
+            const char* key = cp.osc_address.c_str();
+            std::string_view sv(key);
+            size_t slash = sv.rfind('/');
+            if (slash != std::string_view::npos) {
+                key += slash + 1;
+            }
+            g_blend_hashes[g_blend_count] = {fnv1a_32(key), cp.index};
             ++g_blend_count;
         }
     }
