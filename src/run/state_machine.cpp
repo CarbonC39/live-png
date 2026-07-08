@@ -47,8 +47,8 @@ static constexpr float MOUTH_SMILE  = 0.05f;
 
 static constexpr float CHEEK_PUFF   = 0.40f;
 static constexpr float FACE_SMILE   = 0.30f;
-static constexpr float FACE_JAW_HALF = 0.08f;
-static constexpr float FACE_JAW_OPEN = 0.15f;
+static constexpr float FACE_JAW_HALF = 0.12f;
+static constexpr float FACE_JAW_OPEN = 0.20f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
@@ -221,7 +221,9 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         && jaw < lookup_threshold(t, "smile", "jawOpen", 0.15f))
         return HASH_smile;
 
-    if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF))
+    // Also trigger Half on high stretch (horizontal "wide but shallow" opening)
+    if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF)
+        || mStretch > lookup_threshold(t, "half", "stretchSum", 0.25f))
         return HASH_half;
     if (b[IDX_browInnerUp] > lookup_threshold(t, "sad", "browInnerUp", BROW_SAD))
         return HASH_sad;
