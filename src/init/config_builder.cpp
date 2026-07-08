@@ -14,7 +14,7 @@ static const std::unordered_set<std::string> DYNAMIC_GROUPS = {
 
 // Expected states per group
 static const std::unordered_map<std::string, std::vector<std::string>> EXPECTED_STATES = {
-    {"eyes",  {"smile", "closed", "half", "normal", "down", "surprised"}},
+    {"eyes",  {"normal", "closed", "half", "smile", "down", "surprised"}},
     {"brows", {"normal", "surprised", "sad", "angry"}},
     {"mouth", {"closed", "half", "open", "o", "e", "u", "i", "a", "curl", "smirk", "sad", "normal", "smile"}},
     {"face",  {"half", "open", "puff", "smile", "normal"}},
@@ -80,10 +80,10 @@ ConfigData build_config(const RawLayerTree& tree, float scale) {
     cfg.canvas.center_x = cfg.canvas.width / 2;
 
     std::set<std::string> seen_groups;
-    // Reverse iterate PSD layers (bottom-to-top -> top-to-bottom for render_order)
-    // We iterate forward (PSD gives topmost first), and render_order records
-    // first-encounter. Since the PSD panel order is top-to-bottom, and we want
-    // bottom-to-top for rendering, we reverse the render_order at the end.
+    // Reverse iterate PSD layers (rbegin/rend == bottom-to-top) so that
+    // first-encounter of each group/static-layer records its bottom-most
+    // position.  This gives render_order in bottom-to-top order, which is
+    // correct for painter's algorithm — no reversal needed.
 
     struct StateEntry {
         std::string group;
@@ -160,7 +160,6 @@ ConfigData build_config(const RawLayerTree& tree, float scale) {
                 StateEntry se;
                 se.group = group; se.state = state; se.side = side;
                 se.cropped = scale_layer(cropped, scale);
-                if (side.empty()) se.side = "r";  // default side
                 out_entries.push_back(std::move(se));
             }
 
@@ -237,8 +236,6 @@ ConfigData build_config(const RawLayerTree& tree, float scale) {
         }
     }
 
-    // Reverse render_order (because we iterated PSD layers in reverse to get bottom-first)
-    std::reverse(cfg.render_order.begin(), cfg.render_order.end());
 
     return cfg;
 }
