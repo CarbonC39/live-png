@@ -127,18 +127,18 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
             std::string state = extract_state(name_lower, group);
             std::string side  = extract_side(name_lower);
 
-            LOG_INFO("  layer='%s' group=%s state=%s side='%s'",
-                     name_lower.c_str(), group.c_str(), state.c_str(), side.c_str());
-
             if (seen_groups.insert(group).second) {
                 cfg.render_order.push_back({group, "dynamic"});
             }
 
             // Center split for eyes/brows without _l/_r
+            // Use UNSCALED canvas center — layer data is at original resolution.
+            // scale_layer() is applied to the split results below.
+            int unscaled_center_x = tree.canvas_width / 2;
             std::vector<StateEntry> out_entries;
             if ((group == "eyes" || group == "brows") && side.empty()) {
                 auto split = center_split(layer.rgba.data(), layer.width, layer.height,
-                                          layer.pos_x, cfg.canvas.center_x);
+                                          layer.pos_x, unscaled_center_x);
                 // left
                 StateEntry se_l;
                 se_l.group = group; se_l.state = state; se_l.side = "l";
