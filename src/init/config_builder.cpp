@@ -1,1 +1,244 @@
-// placeholder
+#include "init/config_builder.h"
+#include "init/asset_processor.h"
+#include "common/hash.h"
+#include "common/logger.h"
+#include <algorithm>
+#include <cstring>
+#include <set>
+#include <unordered_set>
+
+// Known group keywords
+static const std::unordered_set<std::string> DYNAMIC_GROUPS = {
+    "eyes", "brows", "mouth", "face"
+};
+
+// Expected states per group
+static const std::unordered_map<std::string, std::vector<std::string>> EXPECTED_STATES = {
+    {"eyes",  {"smile", "closed", "half", "normal", "down", "surprised"}},
+    {"brows", {"normal", "surprised", "sad", "angry"}},
+    {"mouth", {"closed", "half", "open", "o", "e", "u", "i", "a", "curl", "smirk", "sad", "normal", "smile"}},
+    {"face",  {"half", "open", "puff", "smile", "normal"}},
+};
+
+// Fallback chains: state -> fallback
+static const std::unordered_map<std::string,
+    std::unordered_map<std::string, std::string>> FALLBACKS = {
+    {"eyes", {
+        {"smile", "closed"}, {"half", "normal"}, {"closed", "normal"},
+        {"down", "normal"}, {"surprised", "normal"}
+    }},
+    {"mouth", {
+        {"a", "open"}, {"o", "open"},
+        {"i", "half"}, {"e", "half"}, {"u", "half"},
+        {"half", "open"}, {"open", "normal"},
+        {"curl", "sad"}, {"smirk", "smile"},
+        {"smile", "normal"}, {"sad", "normal"}
+    }},
+    {"brows", {
+        {"angry", "normal"}, {"surprised", "normal"}, {"sad", "normal"}
+    }},
+    {"face", {
+        {"puff", "normal"}, {"open", "normal"}, {"half", "normal"}, {"smile", "normal"}
+    }},
+};
+
+static std::string classify_group(const std::string& name_lower) {
+    for (const auto& g : DYNAMIC_GROUPS) {
+        if (name_lower.find(g) != std::string::npos) return g;
+    }
+    return "";
+}
+
+static std::string extract_state(const std::string& name_lower, const std::string& group) {
+    // name like "eyes_smile_l" or "mouth_open"
+    std::string rest = name_lower;
+    // Remove group prefix
+    size_t pos = rest.find(group);
+    if (pos != std::string::npos) rest = rest.substr(pos + group.length());
+    // Remove leading underscore
+    if (!rest.empty() && rest[0] == '_') rest = rest.substr(1);
+    // Remove side suffix
+    if (rest.size() >= 2 && rest[rest.size()-2] == '_') {
+        char side = rest.back();
+        if (side == 'l' || side == 'r') rest = rest.substr(0, rest.size() - 2);
+    }
+    return rest;
+}
+
+static std::string extract_side(const std::string& name_lower) {
+    if (name_lower.size() >= 2 && name_lower[name_lower.size()-2] == '_') {
+        char c = name_lower.back();
+        if (c == 'l' || c == 'r') return std::string(1, c);
+    }
+    return "";
+}
+
+ConfigData build_config(const RawLayerTree& tree, float scale) {
+    ConfigData cfg;
+    cfg.canvas.width    = static_cast<int>(tree.canvas_width * scale);
+    cfg.canvas.height   = static_cast<int>(tree.canvas_height * scale);
+    cfg.canvas.center_x = cfg.canvas.width / 2;
+
+    std::set<std::string> seen_groups;
+    // Reverse iterate PSD layers (bottom-to-top -> top-to-bottom for render_order)
+    // We iterate forward (PSD gives topmost first), and render_order records
+    // first-encounter. Since the PSD panel order is top-to-bottom, and we want
+    // bottom-to-top for rendering, we reverse the render_order at the end.
+
+    struct StateEntry {
+        std::string group;
+        std::string state;
+        std::string side;
+        CropResult cropped;
+    };
+    std::vector<StateEntry> entries;
+
+    for (auto it = tree.layers.rbegin(); it != tree.layers.rend(); ++it) {
+        const auto& layer = *it;
+        if (!layer.visible) continue;
+        std::string name_lower = layer.name;
+        std::transform(name_lower.begin(), name_lower.end(), name_lower.begin(), ::tolower);
+
+        std::string group = classify_group(name_lower);
+        CropResult cropped = crop_aabb(layer.rgba.data(), layer.width, layer.height);
+
+        if (group.empty()) {
+            // Static layer
+            if (seen_groups.insert(layer.name).second) {
+                cfg.render_order.push_back({layer.name, "static"});
+            }
+            cropped = scale_layer(cropped, scale);
+            StateConfig sc;
+            sc.texture = layer.name + ".png";
+            sc.x = cropped.offset_x;
+            sc.y = cropped.offset_y;
+            sc.w = cropped.w;
+            sc.h = cropped.h;
+            sc.mirror = false;
+            cfg.groups[layer.name] = {"static", {{"", std::move(sc)}}};
+        } else {
+            // Dynamic group
+            std::string state = extract_state(name_lower, group);
+            std::string side  = extract_side(name_lower);
+
+            if (seen_groups.insert(group).second) {
+                cfg.render_order.push_back({group, "dynamic"});
+            }
+
+            // Center split for eyes/brows without _l/_r
+            std::vector<StateEntry> out_entries;
+            if ((group == "eyes" || group == "brows") && side.empty()) {
+                auto split = center_split(layer.rgba.data(), layer.width, layer.height);
+                // left
+                StateEntry se_l;
+                se_l.group = group; se_l.state = state; se_l.side = "l";
+                se_l.cropped = scale_layer(split.left, scale);
+                out_entries.push_back(std::move(se_l));
+                // right
+                StateEntry se_r;
+                se_r.group = group; se_r.state = state; se_r.side = "r";
+                se_r.cropped = scale_layer(split.right, scale);
+                out_entries.push_back(std::move(se_r));
+            }
+            // Mirror derivation for smirk/curl without _l/_r
+            else if ((state == "smirk" || state == "curl") && side.empty()) {
+                // Default as _r
+                StateEntry se_r;
+                se_r.group = group; se_r.state = state; se_r.side = "r";
+                se_r.cropped = scale_layer(cropped, scale);
+                out_entries.push_back(std::move(se_r));
+
+                StateEntry se_l;
+                se_l.group = group; se_l.state = state; se_l.side = "l";
+                se_l.cropped = se_r.cropped;  // Same RGBA data
+                // Mirror offset
+                int old_x = se_r.cropped.offset_x;
+                int w = se_r.cropped.w;
+                se_l.cropped.offset_x = derive_mirror_offset_x(cfg.canvas.center_x, old_x, w);
+                out_entries.push_back(std::move(se_l));
+            } else {
+                StateEntry se;
+                se.group = group; se.state = state; se.side = side;
+                se.cropped = scale_layer(cropped, scale);
+                if (side.empty()) se.side = "r";  // default side
+                out_entries.push_back(std::move(se));
+            }
+
+            for (auto& se : out_entries) {
+                std::string full_state = se.state + (se.side.empty() ? "" : "_" + se.side);
+                if (cfg.groups[group].type.empty()) {
+                    cfg.groups[group].type = "dynamic";
+                }
+                StateConfig sc;
+                sc.texture = group + "_" + full_state + ".png";
+                sc.x = se.cropped.offset_x;
+                sc.y = se.cropped.offset_y;
+                sc.w = se.cropped.w;
+                sc.h = se.cropped.h;
+                sc.mirror = (se.side == "l" && (state == "smirk" || state == "curl"));
+                cfg.groups[group].states[full_state] = std::move(sc);
+            }
+        }
+    }
+
+    // Apply fallback chains
+    for (const auto& [group, expected] : EXPECTED_STATES) {
+        if (cfg.groups.find(group) == cfg.groups.end()) continue;
+        auto& states = cfg.groups[group].states;
+
+        for (const auto& state : expected) {
+            // Check _l and _r variants for eyes/brows
+            std::vector<std::string> variants;
+            if (group == "eyes" || group == "brows") {
+                variants = {state + "_l", state + "_r"};
+            } else {
+                variants = {state};
+            }
+
+            for (const auto& var : variants) {
+                if (states.find(var) != states.end()) continue;
+                LOG_WARN("Missing expected %s shape: '%s'. Will fallback.", group.c_str(), var.c_str());
+
+                // Try mirroring from other side first
+                std::string other_side;
+                if (var.size() >= 2 && var[var.size()-2] == '_') {
+                    char side = var.back();
+                    other_side = var.substr(0, var.size()-1) + (side == 'l' ? 'r' : 'l');
+                }
+                if (!other_side.empty() && states.find(other_side) != states.end()) {
+                    StateConfig mirrored = states[other_side];
+                    mirrored.mirror = !mirrored.mirror;
+                    mirrored.x = derive_mirror_offset_x(cfg.canvas.center_x, mirrored.x, mirrored.w);
+                    states[var] = std::move(mirrored);
+                    continue;
+                }
+
+                // Follow fallback chain
+                auto fit = FALLBACKS.find(group);
+                if (fit != FALLBACKS.end()) {
+                    auto sit = fit->second.find(state);
+                    if (sit != fit->second.end()) {
+                        std::string fallback_state = sit->second;
+                        if (group == "eyes" || group == "brows") {
+                            std::string fb_var = fallback_state + "_" + std::string(1, var.back());
+                            if (states.find(fb_var) != states.end()) {
+                                states[var] = states[fb_var];
+                                continue;
+                            }
+                        } else if (states.find(fallback_state) != states.end()) {
+                            states[var] = states[fallback_state];
+                            continue;
+                        }
+                    }
+                }
+                // Ultimate fallback: leave empty (renderer will skip)
+                LOG_WARN("No fallback available for %s '%s' - will render empty.", group.c_str(), var.c_str());
+            }
+        }
+    }
+
+    // Reverse render_order (because we iterated PSD layers in reverse to get bottom-first)
+    std::reverse(cfg.render_order.begin(), cfg.render_order.end());
+
+    return cfg;
+}
