@@ -38,17 +38,17 @@ static constexpr float CURL_ROLL    = 0.05f;
 static constexpr float CURL_SHRUG   = 0.05f;
 static constexpr float CURL_PUCKER  = 0.10f;
 static constexpr float CURL_FROWN   = 0.05f;
-static constexpr float MOUTH_FUNNEL = 0.25f;
+static constexpr float MOUTH_FUNNEL = 0.20f;
 static constexpr float MOUTH_PUCKER = 0.30f;
-static constexpr float JAW_HALF     = 0.05f;
+static constexpr float JAW_HALF     = 0.03f;
 static constexpr float JAW_OPEN     = 0.20f;
 static constexpr float JAW_A        = 0.45f;
-static constexpr float MOUTH_SMILE  = 0.10f;
+static constexpr float MOUTH_SMILE  = 0.05f;
 
 static constexpr float CHEEK_PUFF   = 0.40f;
 static constexpr float FACE_SMILE   = 0.30f;
-static constexpr float FACE_JAW_HALF = 0.15f;
-static constexpr float FACE_JAW_OPEN = 0.30f;
+static constexpr float FACE_JAW_HALF = 0.08f;
+static constexpr float FACE_JAW_OPEN = 0.15f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
@@ -214,12 +214,15 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     // Layer 4: Pure-size fallbacks
     if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
         return HASH_open;
+
+    // Layer 5: Smile checked BEFORE Half (prevents Half from dominating).
+    // Requires relatively closed jaw so open-mouth expressions don't trigger it.
+    if (mouthSmileSum > lookup_threshold(t, "smile", "smileSum", MOUTH_SMILE)
+        && jaw < lookup_threshold(t, "smile", "jawOpen", 0.15f))
+        return HASH_smile;
+
     if (jaw > lookup_threshold(t, "half", "jawOpen", JAW_HALF))
         return HASH_half;
-
-    // Layer 5: Closed-mouth emotions
-    if (mouthSmileSum > lookup_threshold(t, "smile", "smileSum", MOUTH_SMILE))
-        return HASH_smile;
     if (b[IDX_browInnerUp] > lookup_threshold(t, "sad", "browInnerUp", BROW_SAD))
         return HASH_sad;
 
