@@ -121,7 +121,7 @@ uint32_t evaluate_mouth(const float b[]) {
     if (b[IDX_mouthStretchLeft] > 0.4f && b[IDX_mouthStretchRight] > 0.4f && jaw < 0.2f)
         return HASH_i;
     if (mouthSmileSum > 0.6f && jaw > 0.15f)                  return HASH_e;
-    if (jaw > 0.4f)                                            return HASH_a;
+    if (jaw > 0.4f && jaw <= 0.5f)                             return HASH_a;
 
     // Fallbacks
     if (jaw > 0.5f)              return HASH_open;
