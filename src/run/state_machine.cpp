@@ -206,8 +206,9 @@ uint32_t evaluate_face(const float b[], const std::unordered_map<std::string, Pa
     if (b[IDX_jawOpen] > lookup_threshold(t, "half", "jawOpen", 0.12f))
         return HASH_HALF;
 
-    // Face smile only when eyes are open (not squinting from blink)
-    bool eyes_open = b[IDX_eyeBlinkLeft] < 0.15f && b[IDX_eyeBlinkRight] < 0.15f;
+    // Face smile only when eyes are fully open (no blink, no squint)
+    bool eyes_open = b[IDX_eyeBlinkLeft] < 0.15f && b[IDX_eyeBlinkRight] < 0.15f
+                  && b[IDX_eyeSquintLeft] < 0.25f && b[IDX_eyeSquintRight] < 0.25f;
     if (eyes_open &&
         (b[IDX_cheekSquintLeft] > lookup_threshold(t, "smile", "csL", 0.30f) ||
          b[IDX_mouthSmileLeft] > lookup_threshold(t, "smile", "msL", 0.30f) ||
