@@ -21,40 +21,34 @@ float lookup_threshold(const std::unordered_map<std::string, ParamThresholds>& t
     return it->second;
 }
 
-// Thresholds based on actual user ARKit data ranges:
-//   jaw(0.035-0.116), funnel(0.02-0.18), pucker(0.02-0.27)
-//   browDown(0.08-0.34), browOuterUp(always 0), browInnerUp(0.04-0.11)
-//   eyeWide(0-0.24), eyeSquint(0.18-0.50), eyeBlink(0-0.54)
-
-static constexpr float EYE_CLOSED    = 0.45f;   // blink peak ~0.54
-static constexpr float EYE_HALF      = 0.12f;   // below blink range
-static constexpr float EYE_SURPRISED = 0.08f;   // eyeWide maximum 0.24
-static constexpr float EYE_SMILE     = 0.30f;   // eyeSquint range 0.18-0.50
+// ── All thresholds in 0.05 steps ──
+static constexpr float EYE_CLOSED    = 0.45f;
+static constexpr float EYE_HALF      = 0.20f;
+static constexpr float EYE_SURPRISED = 0.15f;
+static constexpr float EYE_SMILE     = 0.30f;
 static constexpr float EYE_SMILE_BLINK_MAX = 0.35f;
 static constexpr float EYE_DOWN      = 0.30f;
 
-static constexpr float BROW_ANGRY     = 0.25f;  // resting range 0.16-0.22, peak 0.34
-static constexpr float BROW_SURPRISED = 0.08f;  // browOuterUp always 0, use browInnerUp
-static constexpr float BROW_SAD       = 0.08f;  // browInnerUp range 0.04-0.11, peak 0.11
+static constexpr float BROW_ANGRY     = 0.30f;
+static constexpr float BROW_SURPRISED = 0.20f;
+static constexpr float BROW_SAD       = 0.20f;
 
-static constexpr float SMIRK_SMILE_MAX = 0.15f;
-static constexpr float SMIRK_SMILE_MIN = 0.05f;
-static constexpr float SMIRK_DIMPLE    = 0.2f;
+static constexpr float SMIRK_DIMPLE  = 0.20f;
 static constexpr float CURL_ROLL    = 0.05f;
 static constexpr float CURL_SHRUG   = 0.05f;
 static constexpr float CURL_PUCKER  = 0.10f;
 static constexpr float CURL_FROWN   = 0.05f;
-static constexpr float MOUTH_FUNNEL = 0.20f;   // above closed-mouth funnel peaks
+static constexpr float MOUTH_FUNNEL = 0.25f;
 static constexpr float MOUTH_PUCKER = 0.30f;
-static constexpr float JAW_A        = 0.28f;
-static constexpr float JAW_OPEN     = 0.18f;
-static constexpr float JAW_HALF     = 0.09f;
-static constexpr float MOUTH_SMILE  = 0.1f;
+static constexpr float JAW_HALF     = 0.15f;
+static constexpr float JAW_OPEN     = 0.25f;
+static constexpr float JAW_A        = 0.35f;
+static constexpr float MOUTH_SMILE  = 0.10f;
 
 static constexpr float CHEEK_PUFF   = 0.40f;
 static constexpr float FACE_SMILE   = 0.30f;
-static constexpr float FACE_JAW_OPEN = 0.20f;
-static constexpr float FACE_JAW_HALF = 0.11f;
+static constexpr float FACE_JAW_HALF = 0.20f;
+static constexpr float FACE_JAW_OPEN = 0.30f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
 static uint32_t HASH_angry, HASH_sad;
