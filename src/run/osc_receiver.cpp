@@ -292,8 +292,12 @@ void apply_ema_filter() {
 // Hash table builder — ARKit defaults + custom params
 // ---------------------------------------------------------------------------
 void build_blend_hash_table(const std::vector<CustomParamMapping>& custom_params) {
+    // ARKIT_NAMES uses camelCase; VTS sends PascalCase. We lowercase both
+    // sides so the hash lookup works regardless of source casing.
     for (int i = 0; i < 52; ++i) {
-        g_blend_hashes[i] = {fnv1a_32(ARKIT_NAMES[i]), static_cast<uint8_t>(i)};
+        std::string lower = ARKIT_NAMES[i];
+        for (char& c : lower) c = static_cast<char>(::tolower(c));
+        g_blend_hashes[i] = {fnv1a_32(lower.c_str(), lower.size()), static_cast<uint8_t>(i)};
     }
     g_blend_count = 52;
 
@@ -303,13 +307,15 @@ void build_blend_hash_table(const std::vector<CustomParamMapping>& custom_params
                 LOG_ERROR("FATAL: Too many blend params (max %zu)", MAX_BLEND_PARAMS);
                 std::abort();
             }
-            const char* key = cp.osc_address.c_str();
-            std::string_view sv(key);
+            const char* raw_key = cp.osc_address.c_str();
+            std::string_view sv(raw_key);
             size_t slash = sv.rfind('/');
             if (slash != std::string_view::npos) {
-                key += slash + 1;
+                raw_key += slash + 1;
             }
-            g_blend_hashes[g_blend_count] = {fnv1a_32(key), cp.index};
+            std::string key(raw_key);
+            for (char& c : key) c = static_cast<char>(::tolower(c));
+            g_blend_hashes[g_blend_count] = {fnv1a_32(key.c_str(), key.size()), cp.index};
             ++g_blend_count;
         }
     }
