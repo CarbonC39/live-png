@@ -174,15 +174,14 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
     if (mStretch > lookup_threshold(t, "e", "stretchSum", 0.25f) && jaw > 0.10f)
         return HASH_E;
 
-    // 4. Low-jaw / Asymmetrical overrides
+    // 4. Asymmetrical overrides (smirk/curl) — check before jaw gate,
+    //    since these expressions naturally involve some jaw opening.
     float smileMax = std::max(b[IDX_mouthSmileLeft], b[IDX_mouthSmileRight]);
     float smileMin = std::min(b[IDX_mouthSmileLeft], b[IDX_mouthSmileRight]);
-    if (jaw < 0.15f) {
-        // Smirk: asymmetric smile (one side dominant) per ARKit standard
-        if ((smileMax - smileMin) > 0.15f && smileMax > 0.20f) return HASH_SMIRK;
-        // Curl: mouthFrown corners pulling down (most reliable ARKit parameter)
-        if (frownMax > 0.08f) return HASH_CURL;
-    }
+    if ((smileMax - smileMin) > 0.15f && smileMax > 0.20f && jaw < 0.25f)
+        return HASH_SMIRK;
+    if (frownMax > 0.08f && jaw < 0.25f)
+        return HASH_CURL;
 
     // 5. Fallbacks
     if (jaw > lookup_threshold(t, "open", "jawOpen", JAW_OPEN))
@@ -197,7 +196,7 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
 
 // ── Face ──
 uint32_t evaluate_face(const float b[], const std::unordered_map<std::string, ParamThresholds>& t) {
-    if (b[IDX_cheekPuff] > lookup_threshold(t, "puff", "cheekPuff", 0.40f))
+    if (b[IDX_cheekPuff] > lookup_threshold(t, "puff", "cheekPuff", 0.50f))
         return HASH_PUFF;
 
     if (b[IDX_jawOpen] > lookup_threshold(t, "open", "jawOpen", 0.20f))
