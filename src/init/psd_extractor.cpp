@@ -100,18 +100,41 @@ RawLayerTree extract_layers(const std::string& psd_path)
         std::exit(1);
     }
 
-    // --- Iterate layers ---
+    // --- Iterate layers, tracking group hierarchy ---
+    // PSD groups are expressed as OPEN_FOLDER/CLOSED_FOLDER layer types.
+    // We maintain a stack of parent group names and prepend them to child
+    // layer names so that classify_group() in config_builder can work.
+    std::vector<std::string> group_stack;
+
     for (unsigned int i = 0; i < layerSection->layerCount; ++i)
     {
         psd::Layer* layer = &layerSection->layers[i];
 
-        // Skip folder / section-divider layers (they have no pixel data)
-        if (layer->type == psd::layerType::OPEN_FOLDER ||
-            layer->type == psd::layerType::CLOSED_FOLDER ||
-            layer->type == psd::layerType::SECTION_DIVIDER)
+        // Track group stack
+        if (layer->type == psd::layerType::OPEN_FOLDER)
+        {
+            group_stack.push_back(layer->name.c_str());
+            continue;
+        }
+        if (layer->type == psd::layerType::CLOSED_FOLDER)
+        {
+            if (!group_stack.empty()) group_stack.pop_back();
+            continue;
+        }
+        // Skip section dividers
+        if (layer->type == psd::layerType::SECTION_DIVIDER)
         {
             continue;
         }
+
+        // Build prefixed layer name: parent_group + "_" + layer_name
+        std::string full_name;
+        for (const auto& g : group_stack) {
+            if (!full_name.empty()) full_name += "_";
+            full_name += g;
+        }
+        if (!full_name.empty()) full_name += "_";
+        full_name += layer->name.c_str();
 
         // Read the layer's pixel data from the file into its channel buffers
         psd::ExtractLayer(document, &file, &allocator, layer);
@@ -134,7 +157,7 @@ RawLayerTree extract_layers(const std::string& psd_path)
 
         // Layer name — prefer ASCII name for simplicity (psd_sdk also supports
         // UTF-16 via layer->utf16Name, but that requires proper conversion on Linux)
-        raw.name = layer->name.c_str();
+        raw.name = std::move(full_name);
 
         raw.visible = (layer->isVisible != 0);
         raw.width   = static_cast<int>(layer->right - layer->left);

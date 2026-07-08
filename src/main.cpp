@@ -114,16 +114,9 @@ int main(int argc, char* argv[]) {
             args.psd_path = psds[0];
         }
 
-        // Default output dir: psd_path minus .psd + "_export"
+        // Default output dir: current directory
         if (args.output_dir.empty()) {
-            args.output_dir = args.psd_path;
-            // strip .psd extension
-            if (args.output_dir.size() > 4) {
-                size_t dot = args.output_dir.rfind(".psd");
-                if (dot == std::string::npos) dot = args.output_dir.rfind(".PSD");
-                if (dot != std::string::npos) args.output_dir = args.output_dir.substr(0, dot);
-            }
-            args.output_dir += "_export";
+            args.output_dir = ".";
         }
 
         return run_init(args);
