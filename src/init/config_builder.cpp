@@ -201,9 +201,14 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
         auto& states = cfg.groups[group].states;
 
         for (const auto& state : expected) {
-            // Check _l and _r variants for eyes/brows
+            // Build variant list with _l/_r suffixes where applicable:
+            // - eyes/brows: always have _l/_r variants
+            // - mouth smirk/curl: have _l/_r variants (asymmetric expressions)
+            // - everything else: bare state name
             std::vector<std::string> variants;
             if (group == "eyes" || group == "brows") {
+                variants = {state + "_l", state + "_r"};
+            } else if ((state == "smirk" || state == "curl") && group == "mouth") {
                 variants = {state + "_l", state + "_r"};
             } else {
                 variants = {state};
