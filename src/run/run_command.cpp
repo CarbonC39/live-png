@@ -197,18 +197,6 @@ int run_run(const RunArgs& args) {
                 case fnv1a_32("brows_r", 7): target = evaluate_brows_r(g_blendshapes, mapping.brows.thresholds); break;
                 case fnv1a_32("mouth", 5):
                     target = evaluate_mouth(g_blendshapes, mapping.mouth.thresholds);
-                    { static uint64_t last=0;
-                    if (SDL_GetTicks()-last>2000) { last=SDL_GetTicks();
-                    const char* st =
-                        target==fnv1a_32("a",1)?"a":target==fnv1a_32("open",4)?"open":
-                        target==fnv1a_32("half",4)?"half":target==fnv1a_32("closed",6)?"closed":
-                        target==fnv1a_32("smile",5)?"smile":target==fnv1a_32("sad",3)?"sad":
-                        target==fnv1a_32("o",1)?"o":target==fnv1a_32("u",1)?"u":"?";
-                    LOG_INFO("DBG jaw=%.4f -> %s smlS=%.2f strS=%.2f fun=%.2f pck=%.2f",
-                        g_blendshapes[24], st,
-                        g_blendshapes[43]+g_blendshapes[44],
-                        g_blendshapes[45]+g_blendshapes[46],
-                        g_blendshapes[31], g_blendshapes[37]); }}
                     break;
                 case fnv1a_32("face", 4):    target = evaluate_face(g_blendshapes, mapping.face.thresholds);    break;
                 default: continue;
