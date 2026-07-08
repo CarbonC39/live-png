@@ -39,14 +39,14 @@ static constexpr float CURL_ROLL    = 0.05f;
 static constexpr float CURL_SHRUG   = 0.05f;
 static constexpr float CURL_PUCKER  = 0.10f;
 static constexpr float CURL_FROWN   = 0.1f;
-static constexpr float MOUTH_FUNNEL = 0.10f;
-static constexpr float MOUTH_PUCKER = 0.10f;
+static constexpr float MOUTH_FUNNEL = 0.30f;
+static constexpr float MOUTH_PUCKER = 0.30f;
 static constexpr float JAW_A        = 0.15f;
 static constexpr float JAW_OPEN     = 0.10f;
 static constexpr float JAW_HALF     = 0.06f;
 static constexpr float MOUTH_SMILE  = 0.1f;
 
-static constexpr float CHEEK_PUFF = 0.15f;
+static constexpr float CHEEK_PUFF = 0.3f;
 static constexpr float FACE_SMILE = 0.15f;
 
 static uint32_t HASH_closed, HASH_smile, HASH_half, HASH_surprised, HASH_down, HASH_normal;
