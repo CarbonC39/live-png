@@ -127,6 +127,9 @@ BuildResult build_and_export(const RawLayerTree& tree, float scale, const std::s
             std::string state = extract_state(name_lower, group);
             std::string side  = extract_side(name_lower);
 
+            LOG_INFO("  layer='%s' group=%s state=%s side='%s'",
+                     name_lower.c_str(), group.c_str(), state.c_str(), side.c_str());
+
             if (seen_groups.insert(group).second) {
                 cfg.render_order.push_back({group, "dynamic"});
             }
