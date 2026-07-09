@@ -12,6 +12,7 @@ extern float g_raw_blendshapes[];
 extern float g_blendshapes[];
 extern size_t g_blend_count;
 extern float g_ema_alpha;
+extern const char* ARKIT_NAMES[52];
 
 // Unified tracking init — VTS if vts_ip is set, OSC otherwise
 int init_tracking(int port, const std::string& vts_ip);

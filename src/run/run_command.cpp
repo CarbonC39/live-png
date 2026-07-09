@@ -122,6 +122,7 @@ int run_run(const RunArgs& args) {
 
     // 10. Main loop
     bool running = true;
+    int frame_count = 0;
     while (running) {
         uint64_t now_ms = SDL_GetTicks();
 
@@ -183,7 +184,29 @@ int run_run(const RunArgs& args) {
 
         apply_ema_filter();
 
-        // Force symmetry — must apply to g_raw_blendshapes BEFORE EMA.
+        // ── Periodic blendshape debug dump ──
+        ++frame_count;
+        if (frame_count % 120 == 0) {
+            // Print non-zero filtered blendshapes
+            char buf[2048];
+            int pos = 0;
+            pos += snprintf(buf + pos, sizeof(buf) - pos, "[BLEND] filtered (frame=%d):", frame_count);
+            for (int i = 0; i < 52 && pos < 1900; ++i) {
+                if (g_blendshapes[i] > 0.01f) {
+                    pos += snprintf(buf + pos, sizeof(buf) - pos, " %s=%.3f", ARKIT_NAMES[i], g_blendshapes[i]);
+                }
+            }
+            if (pos > 0) LOG_INFO("%s", buf);
+
+            // Also print non-zero raw values
+            pos = snprintf(buf, sizeof(buf), "[BLEND] raw:");
+            for (int i = 0; i < 52 && pos < 1900; ++i) {
+                if (g_raw_blendshapes[i] > 0.01f) {
+                    pos += snprintf(buf + pos, sizeof(buf) - pos, " %s=%.3f", ARKIT_NAMES[i], g_raw_blendshapes[i]);
+                }
+            }
+            if (pos > 0) LOG_INFO("%s", buf);
+        }
 
         // State machine
         for (size_t i = 0; i < render_items.size(); ++i) {

@@ -32,7 +32,7 @@ static uint64_t g_last_handshake_ms = 0;
 static int g_sockfd = -1;
 
 // Default ARKit 52 blendshape names (same order as Apple ARKit / VTS BlendShapes array)
-static const char* ARKIT_NAMES[52] = {
+const char* ARKIT_NAMES[52] = {
     "browDownLeft", "browDownRight", "browInnerUp",
     "browOuterUpLeft", "browOuterUpRight",
     "cheekPuff", "cheekSquintLeft", "cheekSquintRight",
@@ -180,6 +180,7 @@ void trigger_vts_handshake(uint64_t current_ms) {
     if (g_vts_first_frame) {
         LOG_INFO("VTS: handshake sent to %s:21412, waiting for tracking data...",
                  g_vts_iphone_ip.c_str());
+        g_vts_first_frame = false;
     }
 }
 
@@ -189,7 +190,8 @@ void trigger_vts_handshake(uint64_t current_ms) {
 static void parse_osc_frame(char* buf, ssize_t len) {
     tosc_message osc;
     if (tosc_parseMessage(&osc, buf, static_cast<int>(len)) != 0) return;
-    if (tosc_getFormat(&osc)[0] != 'f') return;
+    const char* format = tosc_getFormat(&osc);
+    if (!format || format[0] != 'f') return;
 
     const char* addr = tosc_getAddress(&osc);
     std::string_view key(addr);
@@ -211,8 +213,10 @@ static void parse_vts_frame(const char* buf, ssize_t len) {
     if (!j.contains("BlendShapes") || !j["BlendShapes"].is_array()) return;
 
     for (const auto& item : j["BlendShapes"]) {
-        if (!item.contains("k") || !item.contains("v")) continue;
-        if (!item["v"].is_number()) continue;
+        if (!item.contains("k") || !item["k"].is_string() ||
+            !item.contains("v") || !item["v"].is_number()) {
+            continue;
+        }
 
         // VTS sends PascalCase (e.g. "EyeBlinkRight"), we lowercase
         // to match our ARKIT_NAMES hash table (camelCase).
@@ -245,7 +249,7 @@ void drain_udp(int sockfd, uint64_t current_ms) {
         // Magic byte routing: '{' = JSON (VTS), '/' = OSC
         if (buf[0] == '{') {
             parse_vts_frame(buf, n);
-        } else if (buf[0] == '/') {
+        } else if (buf[0] == '/' || buf[0] == '#') {
             parse_osc_frame(buf, n);
         }
     }
