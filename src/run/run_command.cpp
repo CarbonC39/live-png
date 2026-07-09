@@ -97,6 +97,15 @@ int run_run(const RunArgs& args) {
             if (!group_hashes.insert(group_hash_map[gname + "_l"]).second) std::abort();
             if (!group_hashes.insert(group_hash_map[gname + "_r"]).second) std::abort();
         }
+
+        // Register base state names (e.g. "normal", "angry") into
+        // state_hash_map so load_textures can look them up for split groups.
+        for (const auto& gname : groups_to_split) {
+            for (const auto& [base, _] : cfg.groups[gname + "_l"].states)
+                state_hash_map[base] = fnv1a_32(base.c_str());
+            for (const auto& [base, _] : cfg.groups[gname + "_r"].states)
+                state_hash_map[base] = fnv1a_32(base.c_str());
+        }
     }
 
     // 5. Build blend hash table

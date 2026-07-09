@@ -56,16 +56,16 @@ float lookup_threshold(const std::unordered_map<std::string, ParamThresholds>& t
 // ── Thresholds ──
 static constexpr float EYE_CLOSED    = 0.45f;
 static constexpr float EYE_HALF      = 0.20f;
-static constexpr float EYE_SURPRISED = 0.15f;
+static constexpr float EYE_SURPRISED = 0.20f; // Calibrated: eyeWide max 0.038 in data
 static constexpr float EYE_SMILE     = 0.25f; // Lowered to allow natural smiles
 static constexpr float EYE_DOWN      = 0.30f;
 
-static constexpr float BROW_ANGRY     = 0.20f;
-static constexpr float BROW_SURPRISED = 0.20f;
-static constexpr float BROW_SAD       = 0.10f;
+static constexpr float BROW_ANGRY     = 0.25f;
+static constexpr float BROW_SURPRISED = 0.20f; // Calibrated: browInnerUp max ~0.115
+static constexpr float BROW_SAD       = 0.20f; // Raised to avoid neutral (0.115) false trigger
 
-static constexpr float MOUTH_FUNNEL = 0.20f;
-static constexpr float MOUTH_PUCKER = 0.20f;
+static constexpr float MOUTH_FUNNEL = 0.10f; // Calibrated: funnel max 0.142 in data
+static constexpr float MOUTH_PUCKER = 0.10f; // Calibrated: pucker max 0.211 in data
 static constexpr float JAW_HALF     = 0.15f;
 static constexpr float JAW_OPEN     = 0.20f;
 static constexpr float JAW_A        = 0.40f;
@@ -81,6 +81,7 @@ uint32_t evaluate_eyes_l(const float b[], const std::unordered_map<std::string, 
     float lookDown = b[IDX_eyeLookDownLeft];
     float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     float browUp   = b[IDX_browInnerUp];
+    float jaw      = b[IDX_jawOpen];
 
     // Check smile before closed/half. Smiling naturally closes eyes slightly.
     if (squint > lookup_threshold(t, "smile", "eyeSquintLeft", EYE_SMILE) &&
@@ -100,9 +101,9 @@ uint32_t evaluate_eyes_l(const float b[], const std::unordered_map<std::string, 
     }
 
     if (wide > lookup_threshold(t, "surprised", "eyeWideLeft", EYE_SURPRISED) ||
-        browUp > lookup_threshold(t, "surprised", "browInnerUp", 0.20f) ||
-       (browUp > lookup_threshold(t, "surprised", "browInnerUp", 0.10f) && wide > 0.05f)) {
-        LOG_DEBUG("[eyes_l] surprised (wide=%.3f browUp=%.3f)", wide, browUp);
+        (browUp > 0.08f && jaw > 0.08f) ||
+        (browUp > 0.08f && blink < 0.10f)) {
+        LOG_DEBUG("[eyes_l] surprised (wide=%.3f browUp=%.3f jaw=%.3f blink=%.3f)", wide, browUp, jaw, blink);
         return HASH_SURPRISED;
     }
 
@@ -124,6 +125,7 @@ uint32_t evaluate_eyes_r(const float b[], const std::unordered_map<std::string, 
     float lookDown = b[IDX_eyeLookDownRight];
     float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     float browUp   = b[IDX_browInnerUp];
+    float jaw      = b[IDX_jawOpen];
 
     if (squint > lookup_threshold(t, "smile", "eyeSquintRight", EYE_SMILE) &&
         mouthSmile > lookup_threshold(t, "smile", "mouthSmileSum", 0.3f)) {
@@ -142,9 +144,9 @@ uint32_t evaluate_eyes_r(const float b[], const std::unordered_map<std::string, 
     }
 
     if (wide > lookup_threshold(t, "surprised", "eyeWideRight", EYE_SURPRISED) ||
-        browUp > lookup_threshold(t, "surprised", "browInnerUp", 0.20f) ||
-       (browUp > lookup_threshold(t, "surprised", "browInnerUp", 0.10f) && wide > 0.05f)) {
-        LOG_DEBUG("[eyes_r] surprised (wide=%.3f browUp=%.3f)", wide, browUp);
+        (browUp > 0.08f && jaw > 0.08f) ||
+        (browUp > 0.08f && blink < 0.10f)) {
+        LOG_DEBUG("[eyes_r] surprised (wide=%.3f browUp=%.3f jaw=%.3f blink=%.3f)", wide, browUp, jaw, blink);
         return HASH_SURPRISED;
     }
 
@@ -165,14 +167,17 @@ uint32_t evaluate_brows_l(const float b[], const std::unordered_map<std::string,
     float downR    = b[IDX_browDownRight];
     float outerUpL = b[IDX_browOuterUpLeft];
     float innerUp  = b[IDX_browInnerUp];
+    float jaw      = b[IDX_jawOpen];
+    float blink    = b[IDX_eyeBlinkLeft];
 
     if (downL > lookup_threshold(t, "angry", "browDownLeft", BROW_ANGRY)) {
         LOG_DEBUG("[brows_l] angry (downL=%.3f downR=%.3f)", downL, downR);
         return HASH_ANGRY;
     }
     if (outerUpL > lookup_threshold(t, "surprised", "browOuterUpLeft", BROW_SURPRISED) ||
-        innerUp > lookup_threshold(t, "surprised", "browInnerUp", BROW_SURPRISED)) {
-        LOG_DEBUG("[brows_l] surprised (outerUpL=%.3f innerUp=%.3f)", outerUpL, innerUp);
+        innerUp > lookup_threshold(t, "surprised", "browInnerUp", BROW_SURPRISED) ||
+        (jaw > 0.15f && blink < 0.10f)) {
+        LOG_DEBUG("[brows_l] surprised (outerUpL=%.3f innerUp=%.3f jaw=%.3f blink=%.3f)", outerUpL, innerUp, jaw, blink);
         return HASH_SURPRISED;
     }
     if (innerUp > lookup_threshold(t, "sad", "browInnerUp", BROW_SAD)) {
@@ -181,8 +186,8 @@ uint32_t evaluate_brows_l(const float b[], const std::unordered_map<std::string,
     }
 
     if (++g_sm_debug_skip % 60 == 0)
-        LOG_DEBUG("[brows_l] normal (downL=%.3f downR=%.3f outerUpL=%.3f innerUp=%.3f)",
-                  downL, downR, outerUpL, innerUp);
+        LOG_DEBUG("[brows_l] normal (downL=%.3f downR=%.3f outerUpL=%.3f innerUp=%.3f jaw=%.3f blink=%.3f)",
+                  downL, downR, outerUpL, innerUp, jaw, blink);
     return HASH_NORMAL;
 }
 
@@ -191,14 +196,17 @@ uint32_t evaluate_brows_r(const float b[], const std::unordered_map<std::string,
     float downL    = b[IDX_browDownLeft];
     float outerUpR = b[IDX_browOuterUpRight];
     float innerUp  = b[IDX_browInnerUp];
+    float jaw      = b[IDX_jawOpen];
+    float blink    = b[IDX_eyeBlinkRight];
 
     if (downR > lookup_threshold(t, "angry", "browDownRight", BROW_ANGRY)) {
         LOG_DEBUG("[brows_r] angry (downL=%.3f downR=%.3f)", downL, downR);
         return HASH_ANGRY;
     }
     if (outerUpR > lookup_threshold(t, "surprised", "browOuterUpRight", BROW_SURPRISED) ||
-        innerUp > lookup_threshold(t, "surprised", "browInnerUp", BROW_SURPRISED)) {
-        LOG_DEBUG("[brows_r] surprised (outerUpR=%.3f innerUp=%.3f)", outerUpR, innerUp);
+        innerUp > lookup_threshold(t, "surprised", "browInnerUp", BROW_SURPRISED) ||
+        (jaw > 0.15f && blink < 0.10f)) {
+        LOG_DEBUG("[brows_r] surprised (outerUpR=%.3f innerUp=%.3f jaw=%.3f blink=%.3f)", outerUpR, innerUp, jaw, blink);
         return HASH_SURPRISED;
     }
     if (innerUp > lookup_threshold(t, "sad", "browInnerUp", BROW_SAD)) {
@@ -207,8 +215,8 @@ uint32_t evaluate_brows_r(const float b[], const std::unordered_map<std::string,
     }
 
     if (++g_sm_debug_skip % 60 == 0)
-        LOG_DEBUG("[brows_r] normal (downL=%.3f downR=%.3f outerUpR=%.3f innerUp=%.3f)",
-                  downL, downR, outerUpR, innerUp);
+        LOG_DEBUG("[brows_r] normal (downL=%.3f downR=%.3f outerUpR=%.3f innerUp=%.3f jaw=%.3f blink=%.3f)",
+                  downL, downR, outerUpR, innerUp, jaw, blink);
     return HASH_NORMAL;
 }
 
@@ -246,7 +254,7 @@ uint32_t evaluate_mouth(const float b[], const std::unordered_map<std::string, P
         LOG_DEBUG("[mouth] u (pucker=%.3f jaw=%.3f)", mPucker, jaw);
         return HASH_U;
     }
-    if (mStretch > 0.20f && mouthSmileSum < 0.20f) {
+    if (mStretch > 0.20f && mouthSmileSum < 0.40f) {
         if (jaw < 0.15f) {
             LOG_DEBUG("[mouth] i (stretch=%.3f mouthSmileSum=%.3f jaw=%.3f)", mStretch, mouthSmileSum, jaw);
             return HASH_I;
