@@ -1,3 +1,4 @@
 build/
 .sdl3-prefix/
 CMakeFiles/
+.superpowers/

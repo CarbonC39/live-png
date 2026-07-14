@@ -1,116 +1,116 @@
 # live-png
 
-轻量级、跨平台的命令行虚拟主播 (VTuber) PNG 渲染工具。
+A lightweight, cross-platform command-line VTuber PNG renderer.
 
-## 系统要求
+## Requirements
 
-- **C++17** 编译器 (GCC 8+, Clang 7+)
+- **C++17** compiler (GCC 8+, Clang 7+)
 - **CMake 3.16+**
-- **SDL3** (系统安装或手动构建)
+- **SDL3** (system-installed or built manually)
 
-## 构建
+## Build
 
 ```bash
-# 安装 SDL3 (Ubuntu/Debian)
+# Install SDL3 (Ubuntu/Debian)
 sudo apt install libsdl3-dev
 
-# 或者从源码构建 SDL3 到本地目录
+# Or build SDL3 from source to a local directory
 git clone https://github.com/libsdl-org/SDL.git --branch release-3.2.0
 cd SDL && mkdir build && cd build
 cmake .. -DCMAKE_INSTALL_PREFIX=$HOME/.local
 make -j$(nproc) install
 
-# 构建 live-png
+# Build live-png
 cd live-png
 mkdir build && cd build
-cmake .. -DCMAKE_PREFIX_PATH=$HOME/.local  # 如果 SDL3 是本地安装
+cmake .. -DCMAKE_PREFIX_PATH=$HOME/.local  # if SDL3 is installed locally
 make -j$(nproc)
 ./live-png --help
 ```
 
-## 使用
+## Usage
 
-### 资产预处理: `init`
+### Asset preprocessing: `init`
 
-将 Photoshop PSD 文件转换为裁剪后的 PNG 集合和配置文件。
+Converts Photoshop PSD files into cropped PNG collections and a config file.
 
 ```bash
-# 自动检测当前目录的 .psd 文件
+# Auto-detect .psd files in the current directory
 ./live-png init
 
-# 指定 PSD 文件
+# Specify a PSD file
 ./live-png init avatar.psd
 
-# 指定输出目录和缩放
+# Specify output directory and scale
 ./live-png init avatar.psd -o ./assets --scale 0.5
 ```
 
-`--scale` 参数对画布和所有图层进行等比缩放 (默认 1.0，范围 0.0 ~ 4.0)。
+The `--scale` parameter proportionally scales the canvas and all layers (default 1.0, range 0.0 ~ 4.0).
 
-### 实时渲染: `run`
+### Live rendering: `run`
 
-启动透明窗口，监听面捕数据并实时渲染。
+Opens a transparent window and listens for face tracking data to render in real time.
 
 ```bash
-# 使用默认端口 9000
+# Use default port 9000
 ./live-png run ./assets
 
-# 指定端口
+# Specify a port
 ./live-png run ./assets -p 9001
 ```
 
-## PSD 图层命名规范
+## PSD Layer Naming Convention
 
-工具通过图层名和 Photoshop 组结构来分类资产。所有名称不区分大小写。
+The tool classifies assets by layer name and Photoshop group structure. All names are case-insensitive.
 
-### 图层组 (Photoshop Groups)
+### Layer Groups (Photoshop Groups)
 
-| 组名 | 类型 | 支持的图层 |
-|------|------|-----------|
-| `eyes` | 动态 | `normal`, `smile`, `closed`, `half`, `down`, `surprised` |
-| `brows` | 动态 | `normal`, `surprised`, `sad`, `angry` |
-| `mouth` | 动态 | `normal`, `smile`, `closed`, `half`, `open`, `o`, `e`, `u`, `i`, `a`, `curl`, `smirk`, `sad` |
-| `face` | 动态 | `normal`, `half`, `open`, `puff`, `smile` |
-| *(无组)* | 静态 | `body`, `hair`, `hat` 等 — 任意名称 |
+| Group   | Type    | Supported Layers |
+|---------|---------|------------------|
+| `eyes`  | Dynamic | `normal`, `smile`, `closed`, `half`, `down`, `surprised` |
+| `brows` | Dynamic | `normal`, `surprised`, `sad`, `angry` |
+| `mouth` | Dynamic | `normal`, `smile`, `closed`, `half`, `open`, `o`, `e`, `u`, `i`, `a`, `curl`, `smirk`, `sad` |
+| `face`  | Dynamic | `normal`, `half`, `open`, `puff`, `smile` |
+| *(none)* | Static | `body`, `hair`, `hat`, etc. — any name |
 
-### 左右侧约定
+### Left/Right Convention
 
-- `_l`：屏幕左侧（观众视角的左边）
-- `_r`：屏幕右侧（观众视角的右边）
+- `_l`: Left side of the screen (viewer's left)
+- `_r`: Right side of the screen (viewer's right)
 
-**眼睛/眉毛**：如果图层没有 `_l`/`_r` 后缀，工具会自动以画布中线为中心进行切分，生成左右两份。如果已包含后缀则直接使用。
+**Eyes/Brows**: If a layer has no `_l`/`_r` suffix, the tool automatically splits it along the canvas centerline, producing left and right halves. If the suffix is already present, the layer is used as-is.
 
-**歪嘴 (smirk) / 撇嘴 (curl)**：如果没有 `_l`/`_r` 后缀，工具默认视为右侧 `_r`，自动生成镜像的 `_l`。两者共享同一张纹理，`_l` 通过水平翻转渲染。
+**Smirk/Curl**: Without a `_l`/`_r` suffix, the tool defaults to `_r` and automatically generates a mirrored `_l`. Both share the same texture; `_l` is rendered with a horizontal flip.
 
-**嘴部/面部**：通常不需要 `_l`/`_r` 后缀，写在组下即可。
+**Mouth/Face**: `_l`/`_r` suffixes are generally not needed; just place layers inside the group.
 
-### 命名示例
+### Naming Example
 
 ```
-PSD 结构:
+PSD Structure:
 ├── Group: eyes
-│   ├── normal          ← 自动切分为 eyes_normal_l.png / eyes_normal_r.png
-│   ├── smile           ← 自动切分为 eyes_smile_l.png / eyes_smile_r.png
-│   └── closed          ← 同上
+│   ├── normal          ← auto-split into eyes_normal_l.png / eyes_normal_r.png
+│   ├── smile           ← auto-split into eyes_smile_l.png / eyes_smile_r.png
+│   └── closed          ← same as above
 ├── Group: mouth
 │   ├── normal          ← mouth_normal.png
 │   ├── open            ← mouth_open.png
-│   ├── smirk           ← 自动生成 smirk_r + 镜像 smirk_l
+│   ├── smirk           ← auto-generates smirk_r + mirrored smirk_l
 │   └── ...
 ├── Group: face
 │   ├── normal
 │   └── puff
-├── body                ← body.png (静态)
-└── hair                ← hair.png (静态)
+├── body                ← body.png (static)
+└── hair                ← hair.png (static)
 ```
 
-## 面捕数据源
+## Face Tracking Data Source
 
-引擎通过 UDP 接收 OSC 格式的 ARKit 52 Blendshape 数据，默认端口 9000。兼容 VTubeStudio (VTS) 和 FaceMotion3D (FM3D) 等主流面捕软件。
+The engine receives ARKit 52 Blendshape data via UDP in OSC format on the default port 9000. Compatible with mainstream face tracking software such as VTubeStudio (VTS) and FaceMotion3D (FM3D).
 
-## mapping_config.json (可选)
+## mapping_config.json (Optional)
 
-放在资产目录下，用于覆盖默认阈值和行为：
+Place this in the asset directory to override default thresholds and behavior:
 
 ```json
 {
@@ -137,15 +137,15 @@ PSD 结构:
 }
 ```
 
-- `ema_alpha`: 0.0 = 完全不响应，1.0 = 无平滑
-- `force_symmetry`: 强制左右对称（覆盖网络数据）
-- `custom_params`: 映射非标准 OSC 地址到扩展 blendshape 索引 (52-127)
+- `ema_alpha`: 0.0 = no response, 1.0 = no smoothing
+- `force_symmetry`: force left-right symmetry (overrides network data)
+- `custom_params`: map non-standard OSC addresses to extended blendshape indices (52-127)
 
-所有字段可选，缺失时使用硬编码默认值。
+All fields are optional; missing fields use hardcoded defaults.
 
-## 已知限制
+## Known Limitations
 
-- 仅支持 8-bit RGB PSD 文件
-- ASCII 路径名（非 ASCII 字符的路径在 Linux 上可能失败）
-- 无热重载 — 修改 PSD 后需重新运行 `init`
-- 无键盘快捷键退出 run（关闭窗口退出）
+- Only 8-bit RGB PSD files are supported
+- ASCII-only paths (non-ASCII characters may fail on Linux)
+- No hot-reload — re-run `init` after modifying the PSD
+- No keyboard shortcut to exit `run` (close the window to quit)

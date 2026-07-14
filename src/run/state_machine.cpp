@@ -59,9 +59,9 @@ static constexpr float EYE_SURPRISED = 0.20f;
 static constexpr float EYE_SMILE     = 0.25f;
 static constexpr float EYE_DOWN      = 0.30f;
 
-static constexpr float BROW_ANGRY     = 0.25f;
-static constexpr float BROW_SURPRISED = 0.20f;
-static constexpr float BROW_SAD       = 0.20f;
+static constexpr float BROW_ANGRY     = 0.30f;
+static constexpr float BROW_SURPRISED = 0.30f;
+static constexpr float BROW_SAD       = 0.15f;
 
 static constexpr float MOUTH_FUNNEL = 0.15f;
 static constexpr float MOUTH_PUCKER = 0.15f;
