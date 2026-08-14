@@ -5,13 +5,17 @@
 #include "common/config_loader.h"
 #include "common/hash.h"
 #include "common/logger.h"
+#ifdef _WIN32
+    #include <winsock2.h>
+#else
+    #include <unistd.h>
+#endif
 #include <SDL3/SDL.h>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include <cstdlib>
 #include <cstring>
-#include <unistd.h>
 
 int run_run(const RunArgs& args) {
     // 1. Load configs
@@ -288,7 +292,13 @@ int run_run(const RunArgs& args) {
     }
 
     // Cleanup
-    if (sockfd >= 0) close(sockfd);
+    if (sockfd >= 0) {
+#ifdef _WIN32
+        closesocket(sockfd);
+#else
+        close(sockfd);
+#endif
+    }
     for (auto& se : state_entries) {
         if (se.texture) SDL_DestroyTexture(se.texture);
     }

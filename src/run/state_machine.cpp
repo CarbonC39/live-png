@@ -56,11 +56,12 @@ float lookup_threshold(const std::unordered_map<std::string, ParamThresholds>& t
 static constexpr float EYE_CLOSED    = 0.45f;
 static constexpr float EYE_HALF      = 0.20f;
 static constexpr float EYE_SURPRISED = 0.20f;
-static constexpr float EYE_SMILE     = 0.25f;
+static constexpr float EYE_SMILE     = 0.60f;
+static constexpr float EYE_SMILE_BLINK_MAX = 0.60f;
 static constexpr float EYE_DOWN      = 0.30f;
 
 static constexpr float BROW_ANGRY     = 0.30f;
-static constexpr float BROW_SURPRISED = 0.30f;
+static constexpr float BROW_SURPRISED = 0.40f;
 static constexpr float BROW_SAD       = 0.15f;
 
 static constexpr float MOUTH_FUNNEL = 0.15f;
@@ -76,18 +77,17 @@ uint32_t evaluate_eyes_l(const float b[], const std::unordered_map<std::string, 
     float wide     = b[IDX_eyeWideLeft];
     float squint   = b[IDX_eyeSquintLeft];
     float lookDown = b[IDX_eyeLookDownLeft];
-    float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     float browUp   = b[IDX_browInnerUp];
     float jaw      = b[IDX_jawOpen];
 
-    // Check smile before closed/half. Smiling naturally closes eyes slightly.
-    if (squint > lookup_threshold(t, "smile", "eyeSquintLeft", EYE_SMILE) &&
-        mouthSmile > lookup_threshold(t, "smile", "mouthSmileSum", 0.3f)) {
-        return HASH_SMILE;
-    }
-
     if (blink > lookup_threshold(t, "closed", "eyeBlinkLeft", EYE_CLOSED))
         return HASH_CLOSED;
+
+    // Smile (笑眼/眯眼): squint high + eye not blinking/closed
+    if (squint > lookup_threshold(t, "smile", "eyeSquintLeft", EYE_SMILE) &&
+        blink < lookup_threshold(t, "smile", "eyeBlinkLeft", EYE_SMILE_BLINK_MAX)) {
+        return HASH_SMILE;
+    }
 
     if (blink > lookup_threshold(t, "half", "eyeBlinkLeft", EYE_HALF))
         return HASH_HALF;
@@ -108,17 +108,17 @@ uint32_t evaluate_eyes_r(const float b[], const std::unordered_map<std::string, 
     float wide     = b[IDX_eyeWideRight];
     float squint   = b[IDX_eyeSquintRight];
     float lookDown = b[IDX_eyeLookDownRight];
-    float mouthSmile = b[IDX_mouthSmileLeft] + b[IDX_mouthSmileRight];
     float browUp   = b[IDX_browInnerUp];
     float jaw      = b[IDX_jawOpen];
 
-    if (squint > lookup_threshold(t, "smile", "eyeSquintRight", EYE_SMILE) &&
-        mouthSmile > lookup_threshold(t, "smile", "mouthSmileSum", 0.3f)) {
-        return HASH_SMILE;
-    }
-
     if (blink > lookup_threshold(t, "closed", "eyeBlinkRight", EYE_CLOSED))
         return HASH_CLOSED;
+
+    // Smile (笑眼/眯眼): squint high + eye not blinking/closed
+    if (squint > lookup_threshold(t, "smile", "eyeSquintRight", EYE_SMILE) &&
+        blink < lookup_threshold(t, "smile", "eyeBlinkRight", EYE_SMILE_BLINK_MAX)) {
+        return HASH_SMILE;
+    }
 
     if (blink > lookup_threshold(t, "half", "eyeBlinkRight", EYE_HALF))
         return HASH_HALF;

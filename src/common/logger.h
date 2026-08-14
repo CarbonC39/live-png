@@ -2,11 +2,11 @@
 #include <cstdio>
 
 #define LOG_ERROR(fmt, ...) \
-    std::fprintf(stderr, "[ERROR] " fmt "\n", ##__VA_ARGS__)
+    do { std::fprintf(stderr, "[ERROR] " fmt "\n", ##__VA_ARGS__); std::fflush(stderr); } while(0)
 #define LOG_WARN(fmt, ...) \
-    std::fprintf(stderr, "[WARN]  " fmt "\n", ##__VA_ARGS__)
+    do { std::fprintf(stderr, "[WARN]  " fmt "\n", ##__VA_ARGS__); std::fflush(stderr); } while(0)
 #define LOG_INFO(fmt, ...) \
-    std::fprintf(stdout, "[INFO]  " fmt "\n", ##__VA_ARGS__)
+    do { std::fprintf(stdout, "[INFO]  " fmt "\n", ##__VA_ARGS__); std::fflush(stdout); } while(0)
 #ifdef NDEBUG
 #define LOG_DEBUG(fmt, ...) ((void)0)
 #else

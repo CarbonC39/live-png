@@ -4,7 +4,11 @@
 #include <string>
 #include <vector>
 #include <sys/stat.h>
-#include <dirent.h>
+#ifdef _WIN32
+    #include <windows.h>
+#else
+    #include <dirent.h>
+#endif
 #include "common/config_types.h"
 #include "common/logger.h"
 
@@ -82,6 +86,25 @@ int main(int argc, char* argv[]) {
         struct stat st;
         if (stat(args.psd_path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
             std::vector<std::string> psds;
+#ifdef _WIN32
+            std::string pattern = args.psd_path + "\\*";
+            WIN32_FIND_DATAA fd;
+            HANDLE hFind = FindFirstFileA(pattern.c_str(), &fd);
+            if (hFind != INVALID_HANDLE_VALUE) {
+                do {
+                    const char* name = fd.cFileName;
+                    size_t len = std::strlen(name);
+                    if (len > 4
+                        && name[len-4] == '.'
+                        && (name[len-3] == 'p' || name[len-3] == 'P')
+                        && (name[len-2] == 's' || name[len-2] == 'S')
+                        && (name[len-1] == 'd' || name[len-1] == 'D')) {
+                        psds.push_back(args.psd_path + "/" + name);
+                    }
+                } while (FindNextFileA(hFind, &fd));
+                FindClose(hFind);
+            }
+#else
             DIR* dir = opendir(args.psd_path.c_str());
             if (dir) {
                 struct dirent* ent;
@@ -93,13 +116,12 @@ int main(int argc, char* argv[]) {
                         && (name[len-3] == 'p' || name[len-3] == 'P')
                         && (name[len-2] == 's' || name[len-2] == 'S')
                         && (name[len-1] == 'd' || name[len-1] == 'D')) {
-                        std::string full = args.psd_path + "/" + name;
-                        // Filter out _export dirs that might contain copies
-                        psds.push_back(full);
+                        psds.push_back(args.psd_path + "/" + name);
                     }
                 }
                 closedir(dir);
             }
+#endif
             if (psds.size() == 0) {
                 LOG_ERROR("No .psd file found in '%s'", args.psd_path.c_str());
                 return 1;
@@ -125,7 +147,7 @@ int main(int argc, char* argv[]) {
     if (cmd == "run") {
         RunArgs args;
         args.asset_dir = ".";   // default: current directory
-        args.port = 9000;
+        args.port = 21413;
 
         // Optional positional argument: asset directory
         const char* dir_arg = (argc >= 3 && argv[2][0] != '-') ? argv[2] : nullptr;

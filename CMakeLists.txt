@@ -32,6 +32,9 @@ FetchContent_Declare(tinyosc
 FetchContent_MakeAvailable(tinyosc)
 add_library(tinyosc STATIC ${tinyosc_SOURCE_DIR}/tinyosc.c)
 target_include_directories(tinyosc PUBLIC ${tinyosc_SOURCE_DIR})
+if(WIN32)
+    target_link_libraries(tinyosc PUBLIC ws2_32)
+endif()
 
 # --- psd_sdk (C/C++, has its own CMake build but we create our own target) ---
 FetchContent_Declare(psd_sdk
@@ -117,6 +120,12 @@ add_library(livepng_run STATIC
     src/run/renderer.cpp
 )
 target_link_libraries(livepng_run PUBLIC livepng_common SDL3::SDL3 tinyosc)
+if(WIN32)
+    target_link_libraries(livepng_run PRIVATE ws2_32 iphlpapi)
+endif()
 
 add_executable(live-png src/main.cpp)
 target_link_libraries(live-png PRIVATE livepng_init livepng_run)
+if(WIN32)
+    target_link_libraries(live-png PRIVATE ws2_32 iphlpapi)
+endif()

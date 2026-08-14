@@ -62,7 +62,11 @@ int run_init(const InitArgs& args) {
     test.close();
 
     // Create output directory
-    mkdir(args.output_dir.c_str(), 0755);
+    #ifdef _WIN32
+        mkdir(args.output_dir.c_str());
+    #else
+        mkdir(args.output_dir.c_str(), 0755);
+    #endif
 
     // Extract layers
     auto tree = extract_layers(args.psd_path);
